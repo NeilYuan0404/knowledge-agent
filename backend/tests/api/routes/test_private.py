@@ -1,26 +1,15 @@
 from fastapi.testclient import TestClient
-from sqlmodel import Session, select
 
 from app.core.config import settings
-from app.models import User
 
 
-def test_create_user(client: TestClient, db: Session) -> None:
-    r = client.post(
+def test_development_user_creation_is_disabled(client: TestClient) -> None:
+    response = client.post(
         f"{settings.API_V1_STR}/private/users/",
         json={
-            "email": "pollo@listo.com",
+            "email": "visitor@example.com",
             "password": "password123",
-            "full_name": "Pollo Listo",
+            "full_name": "Visitor",
         },
     )
-
-    assert r.status_code == 200
-
-    data = r.json()
-
-    user = db.exec(select(User).where(User.id == data["id"])).first()
-
-    assert user
-    assert user.email == "pollo@listo.com"
-    assert user.full_name == "Pollo Listo"
+    assert response.status_code == 404

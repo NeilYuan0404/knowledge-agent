@@ -18,11 +18,7 @@ Add these required [environment variables](https://fastapicloud.com/docs/builds-
 * `FIRST_SUPERUSER`: The email address of the first superuser.
 * `FRONTEND_HOST`: The public URL of the application, such as the generated `https://your-app.fastapicloud.dev` URL or a custom domain.
 
-To enable emails, add these optional environment variables with values from your email provider:
 
-* `SMTP_HOST`
-* `SMTP_USER`
-* `EMAILS_FROM_EMAIL`
 
 To enable Sentry, configure `SENTRY_DSN`.
 
@@ -34,7 +30,6 @@ Add these required values and mark them as secrets:
 * `FIRST_SUPERUSER_PASSWORD`: The password of the first superuser.
 * `DATABASE_URL`: The PostgreSQL connection URL, configured automatically when using a database integration.
 
-To enable emails with an authenticated provider, add `SMTP_PASSWORD` as a secret.
 
 You can generate secure values for `SECRET_KEY` and `FIRST_SUPERUSER_PASSWORD` with:
 
