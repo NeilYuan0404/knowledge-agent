@@ -127,6 +127,14 @@ SECRET = "my-private-question-7f3a"
         pytest.param(
             Script(match=SECRET, fail_status=500), "provider_error", id="error"
         ),
+        pytest.param(
+            Script(match=SECRET, chunks=[SECRET, SECRET], delay_seconds=1),
+            "provider_error",
+            id="timeout",
+        ),
+        pytest.param(
+            Script(match=SECRET, malformed=True), "provider_error", id="malformed"
+        ),
     ],
 )
 def test_logs_contain_metadata_but_never_message_content(
@@ -134,9 +142,11 @@ def test_logs_contain_metadata_but_never_message_content(
     superuser_token_headers: dict[str, str],
     fake_provider: FakeProviderState,
     caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
     script: Script,
     outcome: str,
 ) -> None:
+    monkeypatch.setattr(settings, "LLM_TIMEOUT_SECONDS", 0.2)
     fake_provider.scripts.append(script)
     caplog.set_level(logging.DEBUG)
 
@@ -183,3 +193,16 @@ def test_provider_timeout_ends_the_stream_with_an_error_event(
         ("delta", {"text": "Too "}),
         ("error", {"kind": "provider_error"}),
     ]
+
+
+def test_malformed_provider_stream_ends_with_an_error_event(
+    client: TestClient,
+    superuser_token_headers: dict[str, str],
+    fake_provider: FakeProviderState,
+) -> None:
+    fake_provider.scripts.append(Script(match="Hello", malformed=True))
+    response = client.post(
+        CHAT_URL, headers=superuser_token_headers, json={"messages": [owner("Hello")]}
+    )
+
+    assert parse_sse(response.text) == [("error", {"kind": "provider_error"})]

@@ -62,3 +62,6 @@ async def stream_reply(
         raise ProviderError(f"provider answered {error.response.status_code}") from None
     except httpx.HTTPError as error:
         raise ProviderError(type(error).__name__) from None
+    except ValueError:
+        # Not valid JSON: say so without echoing the provider's data.
+        raise ProviderError("malformed provider stream") from None

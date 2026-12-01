@@ -1,8 +1,10 @@
 /**
  * Streams the assistant's reply to a Conversation from the chat endpoint.
  *
- * The generated API client does not handle server-sent events, so this reads
- * the `text/event-stream` body with fetch directly.
+ * This reads the `text/event-stream` body with fetch rather than the generated
+ * `ChatService.chat`: that client retries a failed request by re-sending the
+ * POST (a second paid model call, and an endless loop on 401), and it only
+ * exposes event names through callbacks.
  */
 
 export type Author = "owner" | "assistant"
@@ -16,7 +18,6 @@ export type ChatStreamEvent =
 
 export async function* streamReply(
   messages: ChatMessage[],
-  signal?: AbortSignal,
 ): AsyncGenerator<ChatStreamEvent> {
   const response = await fetch(
     `${import.meta.env.VITE_API_URL ?? ""}/api/v1/chat/`,
@@ -28,7 +29,6 @@ export async function* streamReply(
         Authorization: `Bearer ${localStorage.getItem("access_token") ?? ""}`,
       },
       body: JSON.stringify({ messages }),
-      signal,
     },
   )
   if (!response.ok || !response.body) {

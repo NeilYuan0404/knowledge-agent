@@ -14,7 +14,8 @@ Behaviour:
 - ``POST /_fake/scripts`` registers a scripted reply, chosen when the last
   Message of a request contains ``match``. A script sets the reply ``chunks``,
   the ``usage`` reported (``null`` for none), a ``delay_seconds`` between
-  chunks, or a ``fail_status`` to answer with an HTTP error instead.
+  chunks, a ``fail_status`` to answer with an HTTP error instead, or
+  ``malformed`` to stream data that is not valid JSON.
   Matching on content keeps scripts independent across parallel tests.
 - ``GET /_fake/requests`` lists the requests received, so tests can assert on
   what the provider was sent (for example, the system prompt).
@@ -45,6 +46,7 @@ class Script(BaseModel):
     usage: Usage | None = Usage(prompt_tokens=10, completion_tokens=5)
     delay_seconds: float = 0
     fail_status: int | None = None
+    malformed: bool = False
 
 
 class FakeProviderState:
@@ -107,6 +109,9 @@ def create_app(state: FakeProviderState | None = None) -> FastAPI:
         include_usage = body.get("stream_options", {}).get("include_usage", False)
 
         async def stream() -> AsyncIterator[str]:
+            if script.malformed:
+                yield "data: {not json\n\n"
+                return
             for index, text in enumerate(script.chunks):
                 if index and script.delay_seconds:
                     await asyncio.sleep(script.delay_seconds)
