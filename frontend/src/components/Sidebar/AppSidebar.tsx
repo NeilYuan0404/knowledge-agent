@@ -1,4 +1,4 @@
-import { Home } from "lucide-react"
+import { MessageSquare } from "lucide-react"
 
 import { SidebarAppearance } from "@/components/Common/Appearance"
 import { Logo } from "@/components/Common/Logo"
@@ -12,7 +12,7 @@ import useAuth from "@/hooks/useAuth"
 import { type Item, Main } from "./Main"
 import { User } from "./User"
 
-const baseItems: Item[] = [{ icon: Home, title: "Dashboard", path: "/" }]
+const baseItems: Item[] = [{ icon: MessageSquare, title: "Chat", path: "/" }]
 
 export function AppSidebar() {
   const { user: currentUser } = useAuth()

@@ -1,0 +1,185 @@
+import json
+import logging
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.core.config import settings
+from tests.fake_provider import FakeProviderState, Script
+
+CHAT_URL = f"{settings.API_V1_STR}/chat/"
+
+
+def parse_sse(body: str) -> list[tuple[str, Any]]:
+    """Parse a text/event-stream body into (event, data) pairs."""
+    events = []
+    for block in body.strip().split("\n\n"):
+        fields = dict(line.split(": ", 1) for line in block.splitlines())
+        events.append((fields.get("event", "message"), json.loads(fields["data"])))
+    return events
+
+
+def owner(content: str) -> dict[str, str]:
+    return {"author": "owner", "content": content}
+
+
+def assistant(content: str) -> dict[str, str]:
+    return {"author": "assistant", "content": content}
+
+
+def test_chat_requires_login(client: TestClient) -> None:
+    response = client.post(CHAT_URL, json={"messages": [owner("Hello")]})
+    assert response.status_code == 401
+
+
+def test_reply_streams_as_text_deltas_then_a_final_event(
+    client: TestClient,
+    superuser_token_headers: dict[str, str],
+    fake_provider: FakeProviderState,
+) -> None:
+    fake_provider.scripts.append(Script(match="Hello", chunks=["Hi ", "there", "!"]))
+    response = client.post(
+        CHAT_URL, headers=superuser_token_headers, json={"messages": [owner("Hello")]}
+    )
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/event-stream")
+    events = parse_sse(response.text)
+    assert events == [
+        ("delta", {"text": "Hi "}),
+        ("delta", {"text": "there"}),
+        ("delta", {"text": "!"}),
+        ("done", {}),
+    ]
+
+
+def test_provider_receives_the_phase_1_system_prompt_and_configured_model(
+    client: TestClient,
+    superuser_token_headers: dict[str, str],
+    fake_provider: FakeProviderState,
+) -> None:
+    client.post(
+        CHAT_URL,
+        headers=superuser_token_headers,
+        json={"messages": [owner("Where have I used RDMA?")]},
+    )
+
+    [received] = fake_provider.requests
+    assert received["headers"]["authorization"] == "Bearer fake-key"
+    assert received["body"]["model"] == "fake-model"
+    assert received["body"]["stream"] is True
+    system, *rest = received["body"]["messages"]
+    assert system["role"] == "system"
+    assert "own experience" in system["content"]
+    assert "Articles are not connected yet" in system["content"]
+    assert rest == [{"role": "user", "content": "Where have I used RDMA?"}]
+
+
+def test_follow_up_messages_include_the_earlier_messages(
+    client: TestClient,
+    superuser_token_headers: dict[str, str],
+    fake_provider: FakeProviderState,
+) -> None:
+    conversation = [owner("What is RDMA?"), assistant("Remote DMA."), owner("Why?")]
+    client.post(
+        CHAT_URL, headers=superuser_token_headers, json={"messages": conversation}
+    )
+
+    [received] = fake_provider.requests
+    assert received["body"]["messages"][1:] == [
+        {"role": "user", "content": "What is RDMA?"},
+        {"role": "assistant", "content": "Remote DMA."},
+        {"role": "user", "content": "Why?"},
+    ]
+
+
+@pytest.mark.parametrize(
+    "messages",
+    [
+        pytest.param([], id="empty"),
+        pytest.param([owner("Hi"), assistant("Hello")], id="last-from-assistant"),
+    ],
+)
+def test_conversations_not_ending_with_an_owner_message_are_refused(
+    client: TestClient,
+    superuser_token_headers: dict[str, str],
+    fake_provider: FakeProviderState,
+    messages: list[dict[str, str]],
+) -> None:
+    response = client.post(
+        CHAT_URL, headers=superuser_token_headers, json={"messages": messages}
+    )
+
+    assert response.status_code == 422
+    assert fake_provider.requests == []
+
+
+SECRET = "my-private-question-7f3a"
+
+
+@pytest.mark.parametrize(
+    ("script", "outcome"),
+    [
+        pytest.param(
+            Script(match=SECRET, chunks=[f"echo {SECRET}"]), "completed", id="ok"
+        ),
+        pytest.param(
+            Script(match=SECRET, fail_status=500), "provider_error", id="error"
+        ),
+    ],
+)
+def test_logs_contain_metadata_but_never_message_content(
+    client: TestClient,
+    superuser_token_headers: dict[str, str],
+    fake_provider: FakeProviderState,
+    caplog: pytest.LogCaptureFixture,
+    script: Script,
+    outcome: str,
+) -> None:
+    fake_provider.scripts.append(script)
+    caplog.set_level(logging.DEBUG)
+
+    client.post(
+        CHAT_URL,
+        headers=superuser_token_headers,
+        json={"messages": [owner(f"About {SECRET}"), assistant(SECRET), owner(SECRET)]},
+    )
+
+    assert SECRET not in caplog.text
+    [record] = [r for r in caplog.records if r.name == "app.chat"]
+    assert record.model == "fake-model"  # type: ignore[attr-defined]
+    assert record.outcome == outcome  # type: ignore[attr-defined]
+
+
+def test_provider_failure_ends_the_stream_with_an_error_event(
+    client: TestClient,
+    superuser_token_headers: dict[str, str],
+    fake_provider: FakeProviderState,
+) -> None:
+    fake_provider.scripts.append(Script(match="Hello", fail_status=503))
+    response = client.post(
+        CHAT_URL, headers=superuser_token_headers, json={"messages": [owner("Hello")]}
+    )
+
+    assert parse_sse(response.text) == [("error", {"kind": "provider_error"})]
+
+
+def test_provider_timeout_ends_the_stream_with_an_error_event(
+    client: TestClient,
+    superuser_token_headers: dict[str, str],
+    fake_provider: FakeProviderState,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "LLM_TIMEOUT_SECONDS", 0.2)
+    fake_provider.scripts.append(
+        Script(match="Hello", chunks=["Too ", "slow"], delay_seconds=1)
+    )
+    response = client.post(
+        CHAT_URL, headers=superuser_token_headers, json={"messages": [owner("Hello")]}
+    )
+
+    assert parse_sse(response.text) == [
+        ("delta", {"text": "Too "}),
+        ("error", {"kind": "provider_error"}),
+    ]

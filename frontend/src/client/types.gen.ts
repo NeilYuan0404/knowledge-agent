@@ -35,6 +35,16 @@ export type Body_login_login_access_token = {
 };
 
 /**
+ * ConversationIn
+ */
+export type ConversationIn = {
+    /**
+     * Messages
+     */
+    messages: Array<MessageIn>;
+};
+
+/**
  * HTTPValidationError
  */
 export type HTTPValidationError = {
@@ -52,6 +62,20 @@ export type Message = {
      * Message
      */
     message: string;
+};
+
+/**
+ * MessageIn
+ */
+export type MessageIn = {
+    /**
+     * Author
+     */
+    author: 'owner' | 'assistant';
+    /**
+     * Content
+     */
+    content: string;
 };
 
 /**
@@ -152,6 +176,29 @@ export type ValidationError = {
     ctx?: {
         [key: string]: unknown;
     };
+};
+
+export type chatChatData = {
+    body: ConversationIn;
+    path?: never;
+    query?: never;
+    url: '/api/v1/chat/';
+};
+
+export type chatChatErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type chatChatError = chatChatErrors[keyof chatChatErrors];
+
+export type chatChatResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
 };
 
 export type loginLoginAccessTokenData = {

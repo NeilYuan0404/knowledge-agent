@@ -38,6 +38,12 @@ class Settings(BaseSettings):
                 return database_url.replace(scheme, "postgresql+psycopg://", 1)
         return database_url
 
+    # Model provider: one OpenAI-compatible chat-completions endpoint.
+    LLM_BASE_URL: HttpUrl | None = None
+    LLM_API_KEY: str | None = None
+    LLM_CHAT_MODEL: str | None = None
+    LLM_TIMEOUT_SECONDS: float = 60
+
     EMAIL_TEST_USER: EmailStr = "test@example.com"
     FIRST_SUPERUSER: EmailStr
     FIRST_SUPERUSER_PASSWORD: str

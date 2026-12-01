@@ -13,6 +13,7 @@ def test_private_api_surface(client: TestClient) -> None:
     paths = client.get(f"{settings.API_V1_STR}/openapi.json").json()["paths"]
     prefix = settings.API_V1_STR
     assert set(paths) == {
+        f"{prefix}/chat/",
         f"{prefix}/login/access-token",
         f"{prefix}/login/test-token",
         f"{prefix}/users/me",

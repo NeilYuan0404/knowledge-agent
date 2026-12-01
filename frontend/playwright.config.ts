@@ -1,7 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
 import 'dotenv/config'
 
-const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:5173'
+// Locally, Playwright starts its own backend (serving the built frontend) on
+// this port, pointed at the fake model provider: never at a real, paid API.
+const testBackendPort = 8001
+const fakeProviderPort = 8765
+const baseURL =
+  process.env.PLAYWRIGHT_BASE_URL ?? `http://localhost:${testBackendPort}`
 
 /**
  * Read environment variables from file.
@@ -84,12 +89,27 @@ export default defineConfig({
     // },
   ],
 
-  /* Run your local dev server before starting the tests */
+  /* Without PLAYWRIGHT_BASE_URL, start the fake provider and a test backend. */
   webServer: process.env.PLAYWRIGHT_BASE_URL
     ? undefined
-    : {
-        command: 'bun run dev',
-        url: baseURL,
-        reuseExistingServer: !process.env.CI,
-      },
+    : [
+        {
+          command: `uv run python -m tests.fake_provider --port ${fakeProviderPort}`,
+          cwd: '../backend',
+          url: `http://127.0.0.1:${fakeProviderPort}/_fake/requests`,
+          reuseExistingServer: false,
+        },
+        {
+          command: `bun run build && cd ../backend && uv run fastapi run --port ${testBackendPort}`,
+          url: `${baseURL}/api/v1/utils/health-check/`,
+          reuseExistingServer: false,
+          timeout: 120_000,
+          env: {
+            LLM_BASE_URL: `http://127.0.0.1:${fakeProviderPort}/v1`,
+            LLM_API_KEY: 'fake-key',
+            LLM_CHAT_MODEL: 'fake-model',
+            FRONTEND_HOST: baseURL,
+          },
+        },
+      ],
 });
