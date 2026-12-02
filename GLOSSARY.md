@@ -37,11 +37,11 @@ _Avoid_: Chunk, snippet, segment
 
 **Conversation**:
 One thread of **Messages** between the owner and the assistant.
-_Avoid_: Chat, session, thread
+_Avoid_: Session, thread
 
 **Message**:
 One turn in a **Conversation**, written by either the owner or the assistant. An assistant Message that draws on the **Library** carries **Citations**.
-_Avoid_: Answer, reply, response
+_Avoid_: Answer, response
 
 **Citation**:
 A reference from an assistant **Message** to the evidence behind it, carrying its own copy of what it cites: the **Article**'s URL and **Origin**, the heading trail, and the quoted text of the **Passage**. It stays meaningful after Passages are rebuilt or the Article disappears.
