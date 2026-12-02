@@ -8,7 +8,7 @@ from fastapi.sse import EventSourceResponse, ServerSentEvent
 from app import model_provider
 from app.api.deps import CurrentUser
 from app.core.config import settings
-from app.models import ConversationIn
+from app.models import ChatRequest
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 
@@ -28,7 +28,7 @@ offer to help with the general topic instead."""
 
 @router.post("/", response_class=EventSourceResponse)
 async def chat(
-    _user: CurrentUser, conversation: ConversationIn
+    _user: CurrentUser, conversation: ChatRequest
 ) -> AsyncIterator[ServerSentEvent]:
     """Stream the assistant's reply to a Conversation as server-sent events.
 

@@ -35,13 +35,13 @@ export type Body_login_login_access_token = {
 };
 
 /**
- * ConversationIn
+ * ChatRequest
  */
-export type ConversationIn = {
+export type ChatRequest = {
     /**
      * Messages
      */
-    messages: Array<MessageIn>;
+    messages: Array<Message>;
 };
 
 /**
@@ -59,16 +59,6 @@ export type HTTPValidationError = {
  */
 export type Message = {
     /**
-     * Message
-     */
-    message: string;
-};
-
-/**
- * MessageIn
- */
-export type MessageIn = {
-    /**
      * Author
      */
     author: 'owner' | 'assistant';
@@ -76,6 +66,18 @@ export type MessageIn = {
      * Content
      */
     content: string;
+};
+
+/**
+ * StatusMessage
+ *
+ * A plain status reply, e.g. "Password updated". Not a Conversation Message.
+ */
+export type StatusMessage = {
+    /**
+     * Message
+     */
+    message: string;
 };
 
 /**
@@ -179,7 +181,7 @@ export type ValidationError = {
 };
 
 export type chatChatData = {
-    body: ConversationIn;
+    body: ChatRequest;
     path?: never;
     query?: never;
     url: '/api/v1/chat/';
@@ -303,7 +305,7 @@ export type usersUpdatePasswordMeResponses = {
     /**
      * Successful Response
      */
-    200: Message;
+    200: StatusMessage;
 };
 
 export type usersUpdatePasswordMeResponse = usersUpdatePasswordMeResponses[keyof usersUpdatePasswordMeResponses];

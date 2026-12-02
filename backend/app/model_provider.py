@@ -11,7 +11,7 @@ import httpx
 from pydantic import BaseModel
 
 from app.core.config import settings
-from app.models import MessageIn
+from app.models import Message
 
 _ROLES = {"owner": "user", "assistant": "assistant"}
 
@@ -43,7 +43,7 @@ class ProviderError(Exception):
 
 
 async def stream_reply(
-    system_prompt: str, messages: Sequence[MessageIn]
+    system_prompt: str, messages: Sequence[Message]
 ) -> AsyncIterator[str]:
     """Stream the assistant's reply to a Conversation, as text deltas."""
     if not (settings.LLM_BASE_URL and settings.LLM_API_KEY and settings.LLM_CHAT_MODEL):

@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException
 from app import crud
 from app.api.deps import CurrentUser, SessionDep
 from app.core.security import get_password_hash, verify_password
-from app.models import Message, UpdatePassword, UserPublic, UserUpdateMe
+from app.models import StatusMessage, UpdatePassword, UserPublic, UserUpdateMe
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -32,7 +32,7 @@ def update_user_me(
     return current_user
 
 
-@router.patch("/me/password", response_model=Message)
+@router.patch("/me/password", response_model=StatusMessage)
 def update_password_me(
     *, session: SessionDep, body: UpdatePassword, current_user: CurrentUser
 ) -> Any:
@@ -50,7 +50,7 @@ def update_password_me(
     current_user.hashed_password = hashed_password
     session.add(current_user)
     session.commit()
-    return Message(message="Password updated successfully")
+    return StatusMessage(message="Password updated successfully")
 
 
 @router.get("/me", response_model=UserPublic)
