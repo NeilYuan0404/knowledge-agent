@@ -36,16 +36,18 @@ async def chat(
     or `error` ({kind}).
     """
     started = time.monotonic()
-    outcome, error_class = "completed", None
+    # Stays "stopped" if the browser disconnects before the reply ends.
+    outcome, error_class = "stopped", None
     try:
         async for text in model_provider.stream_reply(
             SYSTEM_PROMPT, conversation.messages
         ):
             yield ServerSentEvent(event="delta", data={"text": text})
     except model_provider.ProviderError as error:
-        outcome, error_class = "provider_error", str(error)
+        outcome, error_class = "provider_error", error.error_class
         yield ServerSentEvent(event="error", data={"kind": "provider_error"})
     else:
+        outcome = "completed"
         yield ServerSentEvent(event="done", data={})
     finally:
         logger.info(

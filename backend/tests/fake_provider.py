@@ -15,7 +15,8 @@ Behaviour:
   Message of a request contains ``match``. A script sets the reply ``chunks``,
   the ``usage`` reported (``null`` for none), a ``delay_seconds`` between
   chunks, a ``fail_status`` to answer with an HTTP error instead, or
-  ``malformed`` to stream data that is not valid JSON.
+  ``raw_data`` to stream these SSE data payloads verbatim (for malformed or
+  unexpected streams).
   Matching on content keeps scripts independent across parallel tests.
 - ``GET /_fake/requests`` lists the requests received, so tests can assert on
   what the provider was sent (for example, the system prompt).
@@ -34,6 +35,8 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
+from tests.utils.server import BackgroundServer
+
 
 class Usage(BaseModel):
     prompt_tokens: int
@@ -46,7 +49,7 @@ class Script(BaseModel):
     usage: Usage | None = Usage(prompt_tokens=10, completion_tokens=5)
     delay_seconds: float = 0
     fail_status: int | None = None
-    malformed: bool = False
+    raw_data: list[str] | None = None
 
 
 class FakeProviderState:
@@ -109,8 +112,9 @@ def create_app(state: FakeProviderState | None = None) -> FastAPI:
         include_usage = body.get("stream_options", {}).get("include_usage", False)
 
         async def stream() -> AsyncIterator[str]:
-            if script.malformed:
-                yield "data: {not json\n\n"
+            if script.raw_data is not None:
+                for data in script.raw_data:
+                    yield f"data: {data}\n\n"
                 return
             for index, text in enumerate(script.chunks):
                 if index and script.delay_seconds:
@@ -150,31 +154,16 @@ def create_app(state: FakeProviderState | None = None) -> FastAPI:
     return app
 
 
-class FakeProviderServer:
+class FakeProviderServer(BackgroundServer):
     """Runs the fake provider in a background thread, for pytest."""
 
-    def __init__(self, port: int = 0) -> None:
+    def __init__(self) -> None:
         self.state = FakeProviderState()
-        config = uvicorn.Config(
-            create_app(self.state), host="127.0.0.1", port=port, log_level="warning"
-        )
-        self._server = uvicorn.Server(config)
-        self._thread = threading.Thread(target=self._server.run, daemon=True)
+        super().__init__(create_app(self.state))
 
     @property
     def base_url(self) -> str:
-        sockets = self._server.servers[0].sockets
-        port = sockets[0].getsockname()[1]
-        return f"http://127.0.0.1:{port}/v1"
-
-    def start(self) -> None:
-        self._thread.start()
-        while not self._server.started:
-            threading.Event().wait(0.01)
-
-    def stop(self) -> None:
-        self._server.should_exit = True
-        self._thread.join()
+        return f"{self.url}/v1"
 
 
 def main() -> None:

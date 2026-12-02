@@ -1,12 +1,17 @@
 import json
 import logging
+import time
+from collections.abc import Generator
 from typing import Any
 
 import pytest
+import httpx
 from fastapi.testclient import TestClient
 
 from app.core.config import settings
+from app.main import app
 from tests.fake_provider import FakeProviderState, Script
+from tests.utils.server import BackgroundServer
 
 CHAT_URL = f"{settings.API_V1_STR}/chat/"
 
@@ -119,21 +124,34 @@ SECRET = "my-private-question-7f3a"
 
 
 @pytest.mark.parametrize(
-    ("script", "outcome"),
+    ("script", "outcome", "error_class"),
     [
         pytest.param(
-            Script(match=SECRET, chunks=[f"echo {SECRET}"]), "completed", id="ok"
+            Script(match=SECRET, chunks=[f"echo {SECRET}"]),
+            "completed",
+            None,
+            id="ok",
         ),
         pytest.param(
-            Script(match=SECRET, fail_status=500), "provider_error", id="error"
+            Script(match=SECRET, fail_status=500),
+            "provider_error",
+            "HTTPStatusError",
+            id="error",
         ),
         pytest.param(
             Script(match=SECRET, chunks=[SECRET, SECRET], delay_seconds=1),
             "provider_error",
+            "ReadTimeout",
             id="timeout",
         ),
         pytest.param(
-            Script(match=SECRET, malformed=True), "provider_error", id="malformed"
+            Script(
+                match=SECRET,
+                raw_data=[f'{{"not": "{SECRET}'],
+            ),
+            "provider_error",
+            "ValidationError",
+            id="malformed",
         ),
     ],
 )
@@ -145,6 +163,7 @@ def test_logs_contain_metadata_but_never_message_content(
     monkeypatch: pytest.MonkeyPatch,
     script: Script,
     outcome: str,
+    error_class: str | None,
 ) -> None:
     monkeypatch.setattr(settings, "LLM_TIMEOUT_SECONDS", 0.2)
     fake_provider.scripts.append(script)
@@ -160,6 +179,7 @@ def test_logs_contain_metadata_but_never_message_content(
     [record] = [r for r in caplog.records if r.name == "app.chat"]
     assert record.model == "fake-model"  # type: ignore[attr-defined]
     assert record.outcome == outcome  # type: ignore[attr-defined]
+    assert record.error_class == error_class  # type: ignore[attr-defined]
 
 
 def test_provider_failure_ends_the_stream_with_an_error_event(
@@ -195,14 +215,66 @@ def test_provider_timeout_ends_the_stream_with_an_error_event(
     ]
 
 
-def test_malformed_provider_stream_ends_with_an_error_event(
+@pytest.mark.parametrize(
+    "raw_data",
+    [
+        pytest.param(["{not json"], id="not-json"),
+        pytest.param(['"just a string"'], id="string"),
+        pytest.param(["[]"], id="list"),
+        pytest.param(['{"choices": "not a list"}'], id="choices-not-a-list"),
+        pytest.param(
+            ['{"choices": [{"delta": {"content": 42}}]}'], id="content-not-text"
+        ),
+    ],
+)
+def test_unexpected_provider_stream_ends_with_an_error_event(
     client: TestClient,
     superuser_token_headers: dict[str, str],
     fake_provider: FakeProviderState,
+    raw_data: list[str],
 ) -> None:
-    fake_provider.scripts.append(Script(match="Hello", malformed=True))
+    fake_provider.scripts.append(Script(match="Hello", raw_data=raw_data))
     response = client.post(
         CHAT_URL, headers=superuser_token_headers, json={"messages": [owner("Hello")]}
     )
 
     assert parse_sse(response.text) == [("error", {"kind": "provider_error"})]
+
+
+@pytest.fixture(scope="module")
+def live_server() -> Generator[str]:
+    """The app on a real socket: the test client cannot disconnect mid-stream."""
+    server = BackgroundServer(app)
+    server.start()
+    yield server.url
+    server.stop()
+
+
+def test_disconnecting_mid_reply_is_logged_as_stopped(
+    live_server: str,
+    superuser_token_headers: dict[str, str],
+    fake_provider: FakeProviderState,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    fake_provider.scripts.append(
+        Script(match="Hello", chunks=["First ", "never sent"], delay_seconds=5)
+    )
+    caplog.set_level(logging.INFO)
+
+    with httpx.stream(
+        "POST",
+        live_server + CHAT_URL,
+        headers=superuser_token_headers,
+        json={"messages": [owner("Hello")]},
+    ) as response:
+        first_line = next(response.iter_lines())
+        assert first_line == "event: delta"
+    # Leaving the block closes the connection while the reply is still coming.
+
+    deadline = time.monotonic() + 3
+    records: list[logging.LogRecord] = []
+    while not records and time.monotonic() < deadline:
+        records = [r for r in caplog.records if r.name == "app.chat"]
+        time.sleep(0.05)
+    [record] = records
+    assert record.outcome == "stopped"  # type: ignore[attr-defined]

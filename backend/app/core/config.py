@@ -42,6 +42,7 @@ class Settings(BaseSettings):
     LLM_BASE_URL: HttpUrl | None = None
     LLM_API_KEY: str | None = None
     LLM_CHAT_MODEL: str | None = None
+    # Per connect/read, not a deadline for the whole streamed reply.
     LLM_TIMEOUT_SECONDS: float = 60
 
     EMAIL_TEST_USER: EmailStr = "test@example.com"
