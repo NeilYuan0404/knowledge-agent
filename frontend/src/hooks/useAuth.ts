@@ -7,6 +7,7 @@ import {
   type UserPublic,
   UsersService,
 } from "@/client"
+import { safeRedirect } from "@/lib/session"
 import { handleError } from "@/utils"
 import useCustomToast from "./useCustomToast"
 
@@ -33,8 +34,12 @@ const useAuth = () => {
 
   const loginMutation = useMutation({
     mutationFn: login,
+    // Back to where the owner was when their session expired, if it did.
     onSuccess: () => {
-      navigate({ to: "/" })
+      const redirect = new URLSearchParams(window.location.search).get(
+        "redirect",
+      )
+      navigate({ href: safeRedirect(redirect) })
     },
     onError: handleError.bind(showErrorToast),
   })

@@ -13,12 +13,19 @@
 export type Author = "owner" | "assistant"
 
 /**
- * How a Message ended. A reply is saved as "stopped" while it streams, so one
- * cut off by a reload or a closed tab keeps its partial text, marked stopped.
- * Its text is saved in batches, and whatever is waiting is saved when the page
- * is hidden or closed.
+ * Where a Message stands. A reply is saved as "streaming" while it arrives,
+ * with its text saved in batches (and whatever is waiting saved when the page
+ * is hidden or closed). One left "streaming" by a reload or a closed tab is
+ * shown as stopped: see `lib/replies.ts`, which knows whether a tab is still
+ * streaming it.
  */
-export type MessageStatus = "complete" | "stopped" | "error"
+export type MessageStatus = "complete" | "streaming" | "stopped" | "error"
+
+/**
+ * Why a reply failed: the model provider failed or timed out, or the server
+ * could not be reached (or gave no reply).
+ */
+export type ReplyError = "provider" | "connection"
 
 // Phase 2 adds an optional `citations` field: old Messages simply lack it.
 export type Message = {
@@ -28,6 +35,8 @@ export type Message = {
   /** ISO 8601. */
   createdAt: string
   status: MessageStatus
+  /** Set while `status` is "error"; Messages saved before it existed lack it. */
+  error?: ReplyError
 }
 
 export type Conversation = {
@@ -57,7 +66,7 @@ export type ConversationStore = {
   updateMessage(
     conversationId: string,
     messageId: string,
-    change: Partial<Pick<Message, "content" | "status">>,
+    change: Partial<Pick<Message, "content" | "status" | "error">>,
   ): void
   rename(conversationId: string, title: string): void
   delete(conversationId: string): void

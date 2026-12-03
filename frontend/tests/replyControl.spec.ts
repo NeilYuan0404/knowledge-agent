@@ -1,0 +1,174 @@
+import { expect, type Page, test } from "@playwright/test"
+import { firstSuperuser, firstSuperuserPassword } from "./config.ts"
+import { receivedRequests, scriptReply } from "./fakeProvider.ts"
+import { randomEmail } from "./utils/random.ts"
+
+/** A unique marker, so parallel tests never share fake-provider scripts. */
+const marker = () => randomEmail().split("@")[0]
+
+async function send(page: Page, text: string) {
+  const composer = page.getByTestId("composer")
+  await composer.fill(text)
+  await composer.press("Enter")
+}
+
+test("Stop ends a streaming reply, keeping its text, and survives a reload", async ({
+  page,
+  request,
+}) => {
+  const id = marker()
+  await scriptReply(request, {
+    match: id,
+    chunks: ["The start ", "and never the end."],
+    delay_seconds: 10,
+  })
+  await page.goto("/")
+  await send(page, `Tell me ${id}`)
+  const reply = page.getByTestId("assistant-message")
+  await expect(reply).toHaveText("The start")
+  await expect(page.getByRole("button", { name: "Send" })).toHaveCount(0)
+
+  await page.getByRole("button", { name: "Stop" }).click()
+
+  await expect(page.getByTestId("message-status")).toHaveText("Stopped")
+  await expect(page.getByRole("button", { name: "Stop" })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Send" })).toBeVisible()
+  await page.reload()
+  await expect(reply).toHaveText("The start")
+  await expect(page.getByTestId("message-status")).toHaveText("Stopped")
+})
+
+test("A provider failure shows a distinct error, and Retry resends the last owner Message", async ({
+  page,
+  request,
+}) => {
+  const id = marker()
+  await scriptReply(request, {
+    match: id,
+    fail_status: 500,
+    fail_times: 1,
+    chunks: ["Better ", "luck this time."],
+  })
+  await page.goto("/")
+  await send(page, `Please answer ${id}`)
+
+  const error = page.getByRole("alert")
+  await expect(error).toContainText("The model provider failed to reply.")
+  await page.reload()
+  await expect(error).toContainText("The model provider failed to reply.")
+
+  await error.getByRole("button", { name: "Retry" }).click()
+
+  await expect(page.getByTestId("assistant-message")).toHaveText(
+    "Better luck this time.",
+  )
+  await expect(page.getByRole("alert")).toHaveCount(0)
+  await expect(page.getByTestId("owner-message")).toHaveText([
+    `Please answer ${id}`,
+  ])
+  const sent = await receivedRequests(request, id)
+  expect(sent).toHaveLength(2)
+  expect(sent[1]).toEqual(sent[0])
+})
+
+test("Another tab shows a streaming reply as arriving and can't send into it", async ({
+  page,
+  request,
+}) => {
+  const id = marker()
+  await scriptReply(request, {
+    match: id,
+    chunks: ["Slowly ", "but surely."],
+    delay_seconds: 4,
+  })
+  await page.goto("/")
+  await send(page, `Take your time ${id}`)
+  await expect(page.getByTestId("assistant-message")).toHaveText("Slowly")
+  const otherTab = await page.context().newPage()
+  await otherTab.goto(page.url())
+
+  await expect(otherTab.getByTestId("assistant-message")).toHaveText("Slowly")
+  await expect(otherTab.getByTestId("message-status")).toHaveCount(0)
+  await otherTab.getByTestId("composer").fill(`Meanwhile ${id}`)
+  await expect(otherTab.getByRole("button", { name: "Send" })).toBeDisabled()
+
+  await expect(otherTab.getByTestId("assistant-message")).toHaveText(
+    "Slowly but surely.",
+  )
+  await expect(otherTab.getByRole("button", { name: "Send" })).toBeEnabled()
+})
+
+test("A reply cut off by closing its tab is shown as stopped", async ({
+  page,
+  request,
+}) => {
+  const id = marker()
+  await scriptReply(request, {
+    match: id,
+    chunks: ["Cut ", "off."],
+    delay_seconds: 30,
+  })
+  const otherTab = await page.context().newPage()
+  await otherTab.goto("/")
+  await send(otherTab, `Closing soon ${id}`)
+  await expect(otherTab.getByTestId("assistant-message")).toHaveText("Cut")
+  const url = otherTab.url()
+
+  await otherTab.close()
+  await page.goto(url)
+
+  await expect(page.getByTestId("assistant-message")).toHaveText("Cut")
+  await expect(page.getByTestId("message-status")).toHaveText("Stopped")
+  await expect(page.getByRole("button", { name: "Send" })).toBeVisible()
+})
+
+test("When the session expires, the owner signs in again and finds their draft", async ({
+  page,
+  request,
+}) => {
+  const id = marker()
+  await page.goto("/")
+  await send(page, `Before expiry ${id}`)
+  await expect(page.getByTestId("assistant-message")).toHaveText(
+    `You said: Before expiry ${id}`,
+  )
+  const conversationUrl = page.url()
+  // The server no longer accepts the token, as when it has expired.
+  await page.evaluate(() => localStorage.setItem("access_token", "expired"))
+
+  await send(page, `After expiry ${id}`)
+
+  await page.waitForURL(/\/login/)
+  await page.getByTestId("email-input").fill(firstSuperuser)
+  await page.getByTestId("password-input").fill(firstSuperuserPassword)
+  await page.getByRole("button", { name: "Log In" }).click()
+
+  await page.waitForURL(conversationUrl)
+  await expect(page.getByTestId("composer")).toHaveValue(`After expiry ${id}`)
+  await expect(page.getByTestId("owner-message")).toHaveText([
+    `Before expiry ${id}`,
+  ])
+  expect(await receivedRequests(request, `After expiry ${id}`)).toHaveLength(0)
+})
+
+test("A draft in a new Conversation survives signing in again", async ({
+  page,
+}) => {
+  const id = marker()
+  await page.goto("/")
+  await page.evaluate(() => localStorage.setItem("access_token", "expired"))
+
+  await send(page, `Unsent ${id}`)
+
+  await page.waitForURL(/\/login/)
+  await page.getByTestId("email-input").fill(firstSuperuser)
+  await page.getByTestId("password-input").fill(firstSuperuserPassword)
+  await page.getByRole("button", { name: "Log In" }).click()
+  await page.waitForURL("/")
+  await expect(page.getByTestId("composer")).toHaveValue(`Unsent ${id}`)
+  await expect(
+    page
+      .getByTestId("conversation-list")
+      .getByRole("link", { name: `Unsent ${id}` }),
+  ).toHaveCount(0)
+})

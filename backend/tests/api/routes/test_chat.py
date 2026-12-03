@@ -278,3 +278,33 @@ def test_disconnecting_mid_reply_is_logged_as_stopped(
         time.sleep(0.05)
     [record] = records
     assert record.outcome == "stopped"  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize(
+    "script",
+    [
+        pytest.param(Script(match="Hello", fail_status=500), id="error"),
+        pytest.param(Script(match="Hello", fail_status=503), id="unavailable"),
+        pytest.param(
+            Script(match="Hello", chunks=["Too ", "slow"], delay_seconds=1),
+            id="timeout",
+        ),
+    ],
+)
+def test_a_failed_provider_call_is_never_retried(
+    client: TestClient,
+    superuser_token_headers: dict[str, str],
+    fake_provider: FakeProviderState,
+    monkeypatch: pytest.MonkeyPatch,
+    script: Script,
+) -> None:
+    monkeypatch.setattr(settings, "LLM_TIMEOUT_SECONDS", 0.2)
+    fake_provider.scripts.append(script)
+    response = client.post(
+        CHAT_URL, headers=superuser_token_headers, json={"messages": [owner("Hello")]}
+    )
+
+    assert parse_sse(response.text)[-1] == ("error", {"kind": "provider_error"})
+    # Give a retry, if there were one, time to reach the provider.
+    time.sleep(0.5)
+    assert len(fake_provider.requests) == 1

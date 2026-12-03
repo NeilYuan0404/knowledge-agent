@@ -16,7 +16,8 @@ Behaviour:
   the ``usage`` reported (``null`` for none), a ``delay_seconds`` between
   chunks, a ``fail_status`` to answer with an HTTP error instead, or
   ``raw_data`` to stream these SSE data payloads verbatim (for malformed or
-  unexpected streams).
+  unexpected streams). With ``fail_times``, only the first that many matching
+  requests fail; later ones get the scripted reply (for testing Retry).
   Matching on content keeps scripts independent across parallel tests.
 - ``GET /_fake/requests`` lists the requests received, so tests can assert on
   what the provider was sent (for example, the system prompt).
@@ -49,6 +50,7 @@ class Script(BaseModel):
     usage: Usage | None = Usage(prompt_tokens=10, completion_tokens=5)
     delay_seconds: float = 0
     fail_status: int | None = None
+    fail_times: int | None = None
     raw_data: list[str] | None = None
 
 
@@ -56,12 +58,15 @@ class FakeProviderState:
     def __init__(self) -> None:
         self.scripts: list[Script] = []
         self.requests: list[dict[str, Any]] = []
+        # How many times each script (by id()) has failed a request.
+        self.failures: dict[int, int] = {}
         self.lock = threading.Lock()
 
     def reset(self) -> None:
         with self.lock:
             self.scripts.clear()
             self.requests.clear()
+            self.failures.clear()
 
     def script_for(self, last_content: str) -> Script | None:
         with self.lock:
@@ -69,6 +74,20 @@ class FakeProviderState:
                 if script.match in last_content:
                     return script
         return None
+
+    def should_fail(self, script: Script) -> bool:
+        """Whether this request fails, counting it against ``fail_times``."""
+        if script.fail_status is None:
+            return False
+        if script.fail_times is None:
+            return True
+        with self.lock:
+            key = id(script)
+            failed = self.failures.get(key, 0)
+            if failed >= script.fail_times:
+                return False
+            self.failures[key] = failed + 1
+            return True
 
 
 def _default_script(last_content: str) -> Script:
@@ -103,10 +122,10 @@ def create_app(state: FakeProviderState | None = None) -> FastAPI:
         last_content = body["messages"][-1]["content"]
         script = state.script_for(last_content) or _default_script(last_content)
 
-        if script.fail_status is not None:
+        if state.should_fail(script):
             return JSONResponse(
                 {"error": {"message": "scripted failure"}},
-                status_code=script.fail_status,
+                status_code=script.fail_status or 500,
             )
 
         include_usage = body.get("stream_options", {}).get("include_usage", False)
