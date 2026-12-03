@@ -56,6 +56,12 @@ export async function sendMessage(
   })
   setState(conversationId, { streaming: true, error: null })
 
+  // Deleting the Conversation cancels its reply, so no more tokens are spent.
+  const cancel = new AbortController()
+  const unsubscribe = store.subscribe(() => {
+    if (!store.get(conversationId)) cancel.abort()
+  })
+
   let text = ""
   let error: string | null = null
   const fail = (message: string) => {
@@ -63,7 +69,7 @@ export async function sendMessage(
     store.updateMessage(conversationId, reply.id, { status: "error" })
   }
   try {
-    for await (const event of streamReply(relayed)) {
+    for await (const event of streamReply(relayed, cancel.signal)) {
       if (event.type === "delta") {
         text += event.text
         store.updateMessage(conversationId, reply.id, { content: text })
@@ -74,8 +80,12 @@ export async function sendMessage(
       }
     }
   } catch {
-    fail("Could not reach the server. Please try again.")
+    if (!cancel.signal.aborted) {
+      fail("Could not reach the server. Please try again.")
+    }
   } finally {
-    setState(conversationId, { streaming: false, error })
+    unsubscribe()
+    if (cancel.signal.aborted) states.delete(conversationId)
+    else setState(conversationId, { streaming: false, error })
   }
 }

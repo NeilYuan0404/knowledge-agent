@@ -4,7 +4,8 @@
  *
  * Every Conversation is loaded into memory when the store opens, so reads are
  * synchronous and React can subscribe to them. Each write updates memory at
- * once and is then saved to IndexedDB. If IndexedDB cannot be opened (some
+ * once and is then saved to IndexedDB; other tabs are told which
+ * Conversation changed, so they read it again. If IndexedDB cannot be opened (some
  * private windows) or a save fails, the store keeps working in memory only and
  * `persistent` turns false, so the UI can warn that nothing will be kept.
  */
@@ -64,13 +65,17 @@ const DB_NAME = "knowledge-agent"
 const DB_VERSION = 1
 const CONVERSATIONS = "conversations"
 const TITLE_LENGTH = 60
+/** Give up on IndexedDB if opening it hangs, e.g. blocked by another tab. */
+const OPEN_TIMEOUT_MS = 3000
+/** How long a streaming reply's text may wait to be saved. */
+const SAVE_DELAY_MS = 250
 
 /** Opens the browser's store, falling back to memory only. */
 export async function openConversationStore(): Promise<ConversationStore> {
   let db: IDBDatabase | null = null
   let saved: Conversation[] = []
   try {
-    db = await openDatabase()
+    db = await openDatabase(OPEN_TIMEOUT_MS)
     saved = await request<Conversation[]>(
       db.transaction(CONVERSATIONS).objectStore(CONVERSATIONS).getAll(),
     )
@@ -89,37 +94,80 @@ function createStore(
   const conversations = new Map(saved.map((c) => [c.id, c]))
   const listeners = new Set<() => void>()
   let sorted: Conversation[] | null = null
+  /** Saves put off while a reply streams, by Conversation id. */
+  const pending = new Map<string, ReturnType<typeof setTimeout>>()
+  // Other tabs of the app say which Conversation they changed, so this tab
+  // reads it again instead of later overwriting it with a stale copy.
+  const otherTabs =
+    db && "BroadcastChannel" in window ? new BroadcastChannel(DB_NAME) : null
 
   const changed = () => {
     sorted = null
     for (const listener of listeners) listener()
   }
 
-  const write = (operation: (store: IDBObjectStore) => IDBRequest) => {
+  const stopPersisting = () => {
+    if (!db) return
+    db.close()
+    db = null
+    otherTabs?.close()
+    changed()
+  }
+  // A newer version of the app wants to upgrade the database.
+  if (db) db.onversionchange = stopPersisting
+
+  const write = (
+    id: string,
+    operation: (store: IDBObjectStore) => IDBRequest,
+  ) => {
     if (!db) return
     try {
       // Read-write transactions on one object store run in the order they
       // were created, so the last change made is the last one saved.
       const transaction = db.transaction(CONVERSATIONS, "readwrite")
       operation(transaction.objectStore(CONVERSATIONS))
+      transaction.oncomplete = () => otherTabs?.postMessage(id)
       transaction.onerror = transaction.onabort = stopPersisting
     } catch {
       stopPersisting()
     }
   }
-  const save = (conversation: Conversation) => {
-    conversations.set(conversation.id, conversation)
-    write((store) => store.put(conversation))
-    changed()
+  const flush = (id: string) => {
+    clearTimeout(pending.get(id))
+    pending.delete(id)
+    const conversation = conversations.get(id)
+    if (conversation) write(id, (store) => store.put(conversation))
   }
-  const stopPersisting = () => {
-    if (!db) return
-    db.close()
-    db = null
+  /** `soon`: coalesce a burst of changes, such as a streaming reply's text. */
+  const save = (conversation: Conversation, soon = false) => {
+    conversations.set(conversation.id, conversation)
+    if (!soon) flush(conversation.id)
+    else if (!pending.has(conversation.id)) {
+      pending.set(
+        conversation.id,
+        setTimeout(() => flush(conversation.id), SAVE_DELAY_MS),
+      )
+    }
     changed()
   }
 
-  const require = (id: string) => {
+  if (otherTabs) {
+    otherTabs.onmessage = async ({ data: id }: MessageEvent<string>) => {
+      if (!db || pending.has(id)) return
+      try {
+        const fresh = await request<Conversation | undefined>(
+          db.transaction(CONVERSATIONS).objectStore(CONVERSATIONS).get(id),
+        )
+        if (fresh) conversations.set(id, fresh)
+        else conversations.delete(id)
+        changed()
+      } catch {
+        stopPersisting()
+      }
+    }
+  }
+
+  const getOrThrow = (id: string) => {
     const conversation = conversations.get(id)
     if (!conversation) throw new Error(`No Conversation ${id}`)
     return conversation
@@ -155,7 +203,7 @@ function createStore(
       return conversation
     },
     appendMessage(conversationId, newMessage) {
-      const conversation = require(conversationId)
+      const conversation = getOrThrow(conversationId)
       const now = timestamp()
       const message: Message = { id: randomId(), createdAt: now, ...newMessage }
       const isFirstOwnerMessage =
@@ -175,22 +223,29 @@ function createStore(
     updateMessage(conversationId, messageId, change) {
       const conversation = conversations.get(conversationId)
       if (!conversation) return
-      save({
-        ...conversation,
-        updatedAt: timestamp(),
-        messages: conversation.messages.map((m) =>
-          m.id === messageId ? { ...m, ...change } : m,
-        ),
-      })
+      save(
+        {
+          ...conversation,
+          updatedAt: timestamp(),
+          messages: conversation.messages.map((m) =>
+            m.id === messageId ? { ...m, ...change } : m,
+          ),
+        },
+        // Text alone is saved in batches; a new status is saved at once.
+        change.status === undefined,
+      )
     },
     rename(conversationId, title) {
+      const conversation = conversations.get(conversationId)
       const trimmed = title.trim()
-      if (!trimmed) return
-      save({ ...require(conversationId), title: trimmed })
+      if (!conversation || !trimmed) return
+      save({ ...conversation, title: trimmed })
     },
     delete(conversationId) {
       if (!conversations.delete(conversationId)) return
-      write((store) => store.delete(conversationId))
+      clearTimeout(pending.get(conversationId))
+      pending.delete(conversationId)
+      write(conversationId, (store) => store.delete(conversationId))
       changed()
     },
   }
@@ -223,12 +278,29 @@ function timestamp(): string {
   return new Date(lastTime).toISOString()
 }
 
-function openDatabase(): Promise<IDBDatabase> {
-  const opening = indexedDB.open(DB_NAME, DB_VERSION)
-  opening.onupgradeneeded = () => {
-    opening.result.createObjectStore(CONVERSATIONS, { keyPath: "id" })
-  }
-  return request(opening)
+/** Rejects if opening takes longer than `timeoutMs`, e.g. while blocked. */
+function openDatabase(timeoutMs: number): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const opening = indexedDB.open(DB_NAME, DB_VERSION)
+    opening.onupgradeneeded = () => {
+      opening.result.createObjectStore(CONVERSATIONS, { keyPath: "id" })
+    }
+    let timedOut = false
+    const timer = setTimeout(() => {
+      timedOut = true
+      reject(new Error("Opening IndexedDB timed out"))
+    }, timeoutMs)
+    opening.onsuccess = () => {
+      clearTimeout(timer)
+      // Opened too late to be used: let go of it.
+      if (timedOut) opening.result.close()
+      else resolve(opening.result)
+    }
+    opening.onerror = () => {
+      clearTimeout(timer)
+      reject(opening.error)
+    }
+  })
 }
 
 function request<T>(req: IDBRequest<T>): Promise<T> {

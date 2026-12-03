@@ -209,3 +209,28 @@ test("Only the Messages themselves are sent to the server", async ({
     },
   ])
 })
+
+test("Changes made in another tab show up without being overwritten", async ({
+  page,
+  context,
+}) => {
+  const id = marker()
+  await page.goto("/")
+  await send(page, `Shared ${id}`)
+  const otherTab = await context.newPage()
+  await otherTab.goto("/")
+
+  await openActions(otherTab, `Shared ${id}`)
+  await otherTab.getByRole("menuitem", { name: "Rename" }).click()
+  await otherTab.getByRole("textbox", { name: "Title" }).fill(`Renamed ${id}`)
+  await otherTab.getByRole("button", { name: "Rename" }).click()
+  await expect(conversationLinks(page)).toHaveText([`Renamed ${id}`])
+
+  await send(page, `Follow-up ${id}`)
+  await page.reload()
+  await expect(conversationLinks(page)).toHaveText([`Renamed ${id}`])
+  await expect(page.getByTestId("owner-message")).toHaveText([
+    `Shared ${id}`,
+    `Follow-up ${id}`,
+  ])
+})

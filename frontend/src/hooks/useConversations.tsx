@@ -59,7 +59,7 @@ export function useConversation(id: string | undefined) {
 }
 
 /** False when Conversations will be lost on reload. */
-export function useStorePersistent(): boolean {
+export function useIsPersistent(): boolean {
   const store = useConversationStore()
   return useSyncExternalStore(store.subscribe, () => store.persistent)
 }

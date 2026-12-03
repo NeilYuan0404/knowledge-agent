@@ -19,6 +19,7 @@ export type ChatStreamEvent =
 
 export async function* streamReply(
   messages: ChatMessage[],
+  signal?: AbortSignal,
 ): AsyncGenerator<ChatStreamEvent> {
   const response = await fetch(
     `${import.meta.env.VITE_API_URL ?? ""}/api/v1/chat/`,
@@ -30,6 +31,7 @@ export async function* streamReply(
         Authorization: `Bearer ${localStorage.getItem("access_token") ?? ""}`,
       },
       body: JSON.stringify({ messages }),
+      signal,
     },
   )
   if (!response.ok || !response.body) {

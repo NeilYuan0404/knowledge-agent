@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import {
   useConversation,
   useConversationStore,
-  useStorePersistent,
+  useIsPersistent,
 } from "@/hooks/useConversations"
 import type { Message } from "@/lib/conversationStore"
 import { sendMessage, useReply } from "@/lib/replies"
@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils"
 export function Chat({ conversationId }: { conversationId?: string }) {
   const store = useConversationStore()
   const conversation = useConversation(conversationId)
-  const persistent = useStorePersistent()
+  const persistent = useIsPersistent()
   const reply = useReply(conversationId)
   const navigate = useNavigate()
   const [draft, setDraft] = useState("")
@@ -68,8 +68,8 @@ export function Chat({ conversationId }: { conversationId?: string }) {
           data-testid="storage-warning"
           className="rounded-lg border border-amber-500/50 px-4 py-2 text-amber-700 text-sm dark:text-amber-400"
         >
-          This browser isn't letting the app store data, so these Conversations
-          will be lost when you reload or close the page.
+          This browser isn't letting the app save Conversations, so changes from
+          now on will be lost when you reload or close the page.
         </div>
       )}
       <div className="flex-1 space-y-4 overflow-y-auto">
