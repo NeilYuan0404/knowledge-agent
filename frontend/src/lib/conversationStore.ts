@@ -37,6 +37,12 @@ export type Message = {
   status: MessageStatus
   /** Set while `status` is "error"; Messages saved before it existed lack it. */
   error?: ReplyError
+  /**
+   * ISO 8601: the last time the Message changed, which decides whose copy of
+   * it wins when tabs' changes are merged. Messages saved before it existed
+   * lack it: their `createdAt` stands in.
+   */
+  updatedAt?: string
 }
 
 export type Conversation = {
@@ -187,13 +193,11 @@ function createStore(
         } else if (!local) {
           conversations.set(id, fresh)
         } else {
-          // Mid-stream, this tab's text is newer than anything saved.
-          const streaming = pending.has(id)
-          const merged = merge(local, fresh, streaming)
+          const { merged, keptLocal } = merge(local, fresh)
           conversations.set(id, merged)
-          // Messages only this tab had: save them alongside the other tab's
-          // change. (Mid-stream, the pending save does that.)
-          if (!streaming && merged.messages.length > fresh.messages.length) {
+          // Messages only this tab had, or had a newer copy of: save them
+          // alongside the other tab's change. (A pending save will anyway.)
+          if (keptLocal && !pending.has(id)) {
             write(id, (store) => store.put(merged))
           }
         }
@@ -260,12 +264,13 @@ function createStore(
     updateMessage(conversationId, messageId, change) {
       const conversation = conversations.get(conversationId)
       if (!conversation) return
+      const now = timestamp()
       save(
         {
           ...conversation,
-          updatedAt: timestamp(),
+          updatedAt: now,
           messages: conversation.messages.map((m) =>
-            m.id === messageId ? { ...m, ...change } : m,
+            m.id === messageId ? { ...m, ...change, updatedAt: now } : m,
           ),
         },
         // Text alone is saved in batches; a new status is saved at once.
@@ -291,19 +296,25 @@ function createStore(
 /**
  * Combines this tab's copy of a Conversation with one another tab saved, so
  * neither tab's changes are lost: every Message from both and the other's
- * title. Where both have a Message, the other's version wins unless
- * `preferLocal` (this tab is streaming into it and hasn't saved yet).
+ * title. Where both have a Message, the copy changed last wins. Only the tab
+ * streaming a reply changes it, and tabs share one clock, so that is the
+ * reply's latest text and status. `keptLocal`: this tab's copy has Messages,
+ * or versions of them, that the other's lacks.
  */
 function merge(
   local: Conversation,
   other: Conversation,
-  preferLocal: boolean,
-): Conversation {
+): { merged: Conversation; keptLocal: boolean } {
   const messages = new Map(other.messages.map((m) => [m.id, m]))
+  let keptLocal = false
   for (const m of local.messages) {
-    if (preferLocal || !messages.has(m.id)) messages.set(m.id, m)
+    const theirs = messages.get(m.id)
+    if (!theirs || changedAt(m) > changedAt(theirs)) {
+      messages.set(m.id, m)
+      keptLocal = true
+    }
   }
-  return {
+  const merged = {
     ...other,
     // ISO strings: the later one sorts last.
     updatedAt: [local.updatedAt, other.updatedAt].sort()[1],
@@ -311,6 +322,11 @@ function merge(
       a.createdAt.localeCompare(b.createdAt),
     ),
   }
+  return { merged, keptLocal }
+}
+
+function changedAt(message: Message): string {
+  return message.updatedAt ?? message.createdAt
 }
 
 /** The first line of the first owner Message, shortened. */

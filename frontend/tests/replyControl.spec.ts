@@ -217,3 +217,61 @@ test("A reply whose tab froze is shown as stopped once the tab falls silent", as
   })
   await expect(page.getByRole("button", { name: "Send" })).toBeEnabled()
 })
+
+test("Two tabs streaming into one Conversation both keep their full replies", async ({
+  page,
+  request,
+}) => {
+  const id = marker()
+  await scriptReply(request, {
+    match: `Quick ${id}`,
+    chunks: ["Quick one, ", "quick two, ", "quick done."],
+    delay_seconds: 0.3,
+  })
+  // Many small pieces, so the slow tab nearly always has text not yet saved
+  // when the quick tab's reply ends.
+  const slowChunks = Array.from({ length: 30 }, (_, i) => `s${i} `)
+  await scriptReply(request, {
+    match: `Slow ${id}`,
+    chunks: slowChunks,
+    delay_seconds: 0.1,
+  })
+  // Two tabs that send within the same instant don't hear about each
+  // other's reply in time: drop the notes tabs send about their replies.
+  await page.context().addInitScript(() => {
+    const post = BroadcastChannel.prototype.postMessage
+    BroadcastChannel.prototype.postMessage = function (message) {
+      if (this.name !== "knowledge-agent:replies") post.call(this, message)
+    }
+  })
+  await page.goto("/")
+  await send(page, `Start ${id}`)
+  await expect(page.getByTestId("assistant-message")).toHaveText(
+    `You said: Start ${id}`,
+  )
+  const otherTab = await page.context().newPage()
+  await otherTab.goto(page.url())
+  await expect(otherTab.getByTestId("owner-message")).toHaveCount(1)
+
+  await send(otherTab, `Slow ${id}`)
+  await send(page, `Quick ${id}`)
+
+  const replies = [
+    `You said: Start ${id}`,
+    slowChunks.join("").trim(),
+    "Quick one, quick two, quick done.",
+  ]
+  for (const tab of [page, otherTab]) {
+    await expect(tab.getByTestId("assistant-message")).toHaveText(replies, {
+      timeout: 10_000,
+    })
+  }
+  await page.reload()
+  await expect(page.getByTestId("assistant-message")).toHaveText(replies)
+  await expect(page.getByTestId("owner-message")).toHaveText([
+    `Start ${id}`,
+    `Slow ${id}`,
+    `Quick ${id}`,
+  ])
+  await expect(page.getByTestId("message-status")).toHaveCount(0)
+})
