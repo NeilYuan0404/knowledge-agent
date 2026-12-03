@@ -63,6 +63,7 @@ export async function sendMessage(
   })
 
   let text = ""
+  let ended = false
   let error: string | null = null
   const fail = (message: string) => {
     error = message
@@ -74,11 +75,15 @@ export async function sendMessage(
         text += event.text
         store.updateMessage(conversationId, reply.id, { content: text })
       } else if (event.type === "done") {
+        ended = true
         store.updateMessage(conversationId, reply.id, { status: "complete" })
       } else if (event.type === "error") {
+        ended = true
         fail("The model provider failed to reply. Please try again.")
       }
     }
+    // The connection closed before the server said the reply was over.
+    if (!ended) throw new Error("Reply stream ended early")
   } catch {
     if (!cancel.signal.aborted) {
       fail("Could not reach the server. Please try again.")

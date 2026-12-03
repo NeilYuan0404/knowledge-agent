@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test"
+import { scriptReply } from "./fakeProvider.ts"
 import { randomEmail } from "./utils/random.ts"
 
 /** A unique marker, so parallel tests never share fake-provider scripts. */
@@ -233,4 +234,100 @@ test("Changes made in another tab show up without being overwritten", async ({
     `Shared ${id}`,
     `Follow-up ${id}`,
   ])
+})
+
+test.describe("while a reply streams in one tab", () => {
+  const slowReply = (id: string) => ({
+    match: `Slow ${id}`,
+    chunks: ["One, ", "two, ", "three, ", "four."],
+    delay_seconds: 1,
+  })
+
+  test("a rename in another tab is kept", async ({
+    page,
+    context,
+    request,
+  }) => {
+    const id = marker()
+    await scriptReply(request, slowReply(id))
+    await page.goto("/")
+    await send(page, `Shared ${id}`)
+    const otherTab = await context.newPage()
+    await otherTab.goto("/")
+
+    await page.getByTestId("composer").fill(`Slow ${id}`)
+    await page.getByTestId("composer").press("Enter")
+    await expect(page.getByTestId("assistant-message").last()).toContainText(
+      "One,",
+    )
+    await openActions(otherTab, `Shared ${id}`)
+    await otherTab.getByRole("menuitem", { name: "Rename" }).click()
+    await otherTab.getByRole("textbox", { name: "Title" }).fill(`Renamed ${id}`)
+    await otherTab.getByRole("button", { name: "Rename" }).click()
+    await expect(page.getByTestId("assistant-message").last()).toHaveText(
+      "One, two, three, four.",
+    )
+
+    for (const tab of [page, otherTab]) {
+      await tab.reload()
+      await expect(conversationLinks(tab)).toHaveText([`Renamed ${id}`])
+    }
+    await expect(page.getByTestId("assistant-message").last()).toHaveText(
+      "One, two, three, four.",
+    )
+  })
+
+  test("a delete in another tab is final", async ({
+    page,
+    context,
+    request,
+  }) => {
+    const id = marker()
+    await scriptReply(request, slowReply(id))
+    await page.goto("/")
+    await send(page, `Doomed ${id}`)
+    const otherTab = await context.newPage()
+    await otherTab.goto("/")
+
+    await page.getByTestId("composer").fill(`Slow ${id}`)
+    await page.getByTestId("composer").press("Enter")
+    await expect(page.getByTestId("assistant-message").last()).toContainText(
+      "One,",
+    )
+    await openActions(otherTab, `Doomed ${id}`)
+    await otherTab.getByRole("menuitem", { name: "Delete" }).click()
+    await otherTab.getByRole("button", { name: "Delete" }).click()
+
+    await expect(conversationLinks(page)).toHaveCount(0)
+    // Long enough for the rest of the reply to have arrived, had it not stopped.
+    await page.waitForTimeout(4000)
+    for (const tab of [page, otherTab]) {
+      await tab.reload()
+      await expect(tab.getByTestId("composer")).toBeVisible()
+      await expect(conversationLinks(tab)).toHaveCount(0)
+    }
+  })
+})
+
+test("A reply cut off without the server saying why is shown as failed", async ({
+  page,
+}) => {
+  const id = marker()
+  await page.route("**/api/v1/chat/", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      body: 'event: delta\ndata: {"text": "Half a rep"}\n\n',
+    }),
+  )
+  await page.goto("/")
+
+  await page.getByTestId("composer").fill(`Cut off ${id}`)
+  await page.getByTestId("composer").press("Enter")
+
+  await expect(page.getByRole("alert")).toContainText("Could not reach")
+  await expect(page.getByTestId("message-status")).toHaveText(
+    "This reply failed.",
+  )
+  await expect(page.getByTestId("assistant-message")).toHaveText("Half a rep")
 })

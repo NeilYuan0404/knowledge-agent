@@ -15,6 +15,8 @@ export type Author = "owner" | "assistant"
 /**
  * How a Message ended. A reply is saved as "stopped" while it streams, so one
  * cut off by a reload or a closed tab keeps its partial text, marked stopped.
+ * Its text is saved in batches, and whatever is waiting is saved when the page
+ * is hidden or closed.
  */
 export type MessageStatus = "complete" | "stopped" | "error"
 
@@ -113,6 +115,14 @@ function createStore(
     otherTabs?.close()
     changed()
   }
+  // Save a streaming reply's latest text before the page goes away.
+  const flushAll = () => {
+    for (const id of [...pending.keys()]) flush(id)
+  }
+  window.addEventListener("pagehide", flushAll)
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flushAll()
+  })
   // A newer version of the app wants to upgrade the database.
   if (db) db.onversionchange = stopPersisting
 
@@ -153,13 +163,31 @@ function createStore(
 
   if (otherTabs) {
     otherTabs.onmessage = async ({ data: id }: MessageEvent<string>) => {
-      if (!db || pending.has(id)) return
+      if (!db) return
       try {
         const fresh = await request<Conversation | undefined>(
           db.transaction(CONVERSATIONS).objectStore(CONVERSATIONS).get(id),
         )
-        if (fresh) conversations.set(id, fresh)
-        else conversations.delete(id)
+        // Read now, after the await: this tab may have changed it meanwhile.
+        const local = conversations.get(id)
+        if (!fresh) {
+          // Deleted in another tab: that is final here too.
+          clearTimeout(pending.get(id))
+          pending.delete(id)
+          conversations.delete(id)
+        } else if (!local) {
+          conversations.set(id, fresh)
+        } else {
+          // Mid-stream, this tab's text is newer than anything saved.
+          const streaming = pending.has(id)
+          const merged = merge(local, fresh, streaming)
+          conversations.set(id, merged)
+          // Messages only this tab had: save them alongside the other tab's
+          // change. (Mid-stream, the pending save does that.)
+          if (!streaming && merged.messages.length > fresh.messages.length) {
+            write(id, (store) => store.put(merged))
+          }
+        }
         changed()
       } catch {
         stopPersisting()
@@ -248,6 +276,31 @@ function createStore(
       write(conversationId, (store) => store.delete(conversationId))
       changed()
     },
+  }
+}
+
+/**
+ * Combines this tab's copy of a Conversation with one another tab saved, so
+ * neither tab's changes are lost: every Message from both and the other's
+ * title. Where both have a Message, the other's version wins unless
+ * `preferLocal` (this tab is streaming into it and hasn't saved yet).
+ */
+function merge(
+  local: Conversation,
+  other: Conversation,
+  preferLocal: boolean,
+): Conversation {
+  const messages = new Map(other.messages.map((m) => [m.id, m]))
+  for (const m of local.messages) {
+    if (preferLocal || !messages.has(m.id)) messages.set(m.id, m)
+  }
+  return {
+    ...other,
+    // ISO strings: the later one sorts last.
+    updatedAt: [local.updatedAt, other.updatedAt].sort()[1],
+    messages: [...messages.values()].sort((a, b) =>
+      a.createdAt.localeCompare(b.createdAt),
+    ),
   }
 }
 
