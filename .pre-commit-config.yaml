@@ -30,6 +30,9 @@ repos:
         language: system
         types: [text]
         files: ^frontend/
+        # The lint script checks all of frontend/ itself, and runs from inside
+        # it, where the frontend/... paths pre-commit would append don't exist.
+        pass_filenames: false
 
       - id: local-ruff-check
         name: ruff check

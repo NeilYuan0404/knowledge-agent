@@ -15,5 +15,12 @@ function getEnvVar(name: string): string {
   return value
 }
 
+/**
+ * The backend under test, for requests sent from Node (the `request`
+ * fixture) rather than the browser: Node can't resolve the browser's
+ * app.test (see playwright.config.ts).
+ */
+export const apiUrl = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:8001"
+
 export const firstSuperuser = getEnvVar("FIRST_SUPERUSER")
 export const firstSuperuserPassword = getEnvVar("FIRST_SUPERUSER_PASSWORD")

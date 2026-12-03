@@ -5,8 +5,13 @@ import 'dotenv/config'
 // this port, pointed at the fake model provider: never at a real, paid API.
 const testBackendPort = 8001
 const fakeProviderPort = 8765
+// The browser reaches the local test backend as app.test, mapped to
+// 127.0.0.1 below. Unlike localhost, that origin is not a secure context,
+// just like CI's http://backend:8000, so browser APIs that need HTTPS
+// (crypto.randomUUID, navigator.locks, navigator.clipboard) fail here too.
+const insecureHost = 'app.test'
 const baseURL =
-  process.env.PLAYWRIGHT_BASE_URL ?? `http://localhost:${testBackendPort}`
+  process.env.PLAYWRIGHT_BASE_URL ?? `http://${insecureHost}:${testBackendPort}`
 
 /**
  * Read environment variables from file.
@@ -35,6 +40,10 @@ export default defineConfig({
 
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
     trace: 'on-first-retry',
+
+    launchOptions: {
+      args: [`--host-resolver-rules=MAP ${insecureHost} 127.0.0.1`],
+    },
   },
 
   /* Configure projects for major browsers */
@@ -101,7 +110,8 @@ export default defineConfig({
         },
         {
           command: `bun run build && cd ../backend && uv run fastapi run --port ${testBackendPort}`,
-          url: `${baseURL}/api/v1/utils/health-check/`,
+          // Checked from Node, which doesn't know app.test.
+          url: `http://localhost:${testBackendPort}/api/v1/utils/health-check/`,
           reuseExistingServer: false,
           timeout: 120_000,
           env: {
