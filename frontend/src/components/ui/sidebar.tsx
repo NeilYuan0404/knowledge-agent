@@ -268,8 +268,9 @@ function SidebarTrigger({
   onClick,
   ...props
 }: React.ComponentProps<typeof Button>) {
-  const { toggleSidebar, open } = useSidebar()
-  const sidebarCopy = open ? "Collapse Sidebar" : "Open Sidebar"
+  const { toggleSidebar, open, isMobile, openMobile } = useSidebar()
+  const isOpen = isMobile ? openMobile : open
+  const sidebarCopy = isOpen ? "Collapse Sidebar" : "Open Sidebar"
 
   return (
     <Button

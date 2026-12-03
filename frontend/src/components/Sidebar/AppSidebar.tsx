@@ -1,5 +1,3 @@
-import { MessageSquare } from "lucide-react"
-
 import { SidebarAppearance } from "@/components/Common/Appearance"
 import { Logo } from "@/components/Common/Logo"
 import {
@@ -9,10 +7,8 @@ import {
   SidebarHeader,
 } from "@/components/ui/sidebar"
 import useAuth from "@/hooks/useAuth"
-import { type Item, Main } from "./Main"
+import { Conversations } from "./Conversations"
 import { User } from "./User"
-
-const baseItems: Item[] = [{ icon: MessageSquare, title: "Chat", path: "/" }]
 
 export function AppSidebar() {
   const { user: currentUser } = useAuth()
@@ -23,7 +19,7 @@ export function AppSidebar() {
         <Logo variant="responsive" />
       </SidebarHeader>
       <SidebarContent>
-        <Main items={baseItems} />
+        <Conversations />
       </SidebarContent>
       <SidebarFooter>
         <SidebarAppearance />
