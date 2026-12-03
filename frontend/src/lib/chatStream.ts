@@ -7,8 +7,9 @@
  * exposes event names through callbacks.
  */
 
-export type Author = "owner" | "assistant"
+import type { Author } from "./conversationStore"
 
+/** What the server is sent of a Message: nothing else leaves the browser. */
 export type ChatMessage = { author: Author; content: string }
 
 export type ChatStreamEvent =

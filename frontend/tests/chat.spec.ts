@@ -26,7 +26,9 @@ test("Sending a Message shows the reply streaming in", async ({
   await page.getByTestId("composer").fill(`Tell me about ${id}`)
   await page.getByTestId("composer").press("Enter")
 
-  await expect(page.getByText(`Tell me about ${id}`)).toBeVisible()
+  await expect(page.getByTestId("owner-message")).toHaveText(
+    `Tell me about ${id}`,
+  )
   const reply = page.getByTestId("assistant-message").last()
   await expect(reply).toContainText("First part,")
   await expect(reply).not.toContainText("last part.")
