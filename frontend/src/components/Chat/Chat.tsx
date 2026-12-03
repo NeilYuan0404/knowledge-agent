@@ -7,8 +7,10 @@ import { cn } from "@/lib/utils"
 
 type Message = { id: string; author: Author; content: string }
 
+// A counter, not crypto.randomUUID(): that only exists on HTTPS or localhost.
+let lastId = 0
 const newMessage = (author: Author, content: string): Message => ({
-  id: crypto.randomUUID(),
+  id: String(++lastId),
   author,
   content,
 })
