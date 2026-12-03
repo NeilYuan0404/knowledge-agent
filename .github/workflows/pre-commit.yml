@@ -56,7 +56,9 @@ jobs:
       - name: Install backend dependencies
         run: uv sync --all-packages
       - name: Install frontend dependencies
-        run: bun ci
+        # bun install sometimes hangs on the runner: retry once.
+        run: timeout 90 bun ci || timeout 90 bun ci
+        timeout-minutes: 4
       - name: Use the example settings
         run: cp .env.example .env
       - name: Run prek - pre-commit

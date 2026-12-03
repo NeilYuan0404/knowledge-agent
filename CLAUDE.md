@@ -2,7 +2,9 @@
 
 ### Issue tracker
 
-Issues are tracked in GitHub Issues on NeilYuan0404/knowledge-agent (via `gh`). See `docs/agents/issue-tracker.md`.
+Issues are tracked in GitHub Issues on NeilYuan0404/knowledge-agent. Read `docs/agents/issue-tracker.md` before any `gh` call: plain `gh issue view` errors on this repo; use the `--json` forms there.
+
+Reading a failed CI job: see `docs/agents/ci.md`.
 
 ### Triage labels
 
