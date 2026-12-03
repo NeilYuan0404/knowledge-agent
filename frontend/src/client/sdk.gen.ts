@@ -36,7 +36,7 @@ export class LoginService {
             }
         });
     }
-
+    
     /**
      * Test Token
      *
@@ -66,7 +66,7 @@ export class UsersService {
             ...options
         });
     }
-
+    
     /**
      * Update User Me
      *
@@ -84,7 +84,7 @@ export class UsersService {
             }
         });
     }
-
+    
     /**
      * Update Password Me
      *
