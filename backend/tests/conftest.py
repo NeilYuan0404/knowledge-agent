@@ -2,7 +2,7 @@ from collections.abc import Generator
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlmodel import Session, delete
+from sqlmodel import Session, col, delete
 
 from app.core.config import settings
 from app.core.db import engine, init_db
@@ -17,7 +17,8 @@ def db() -> Generator[Session]:
     with Session(engine) as session:
         init_db(session)
         yield session
-        statement = delete(User)
+        # Keep the superuser: the dev app and Playwright log in with it.
+        statement = delete(User).where(col(User.email) != settings.FIRST_SUPERUSER)
         session.execute(statement)
         session.commit()
 
