@@ -4,8 +4,8 @@ import time
 from collections.abc import Generator
 from typing import Any
 
-import pytest
 import httpx
+import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import settings
