@@ -73,6 +73,8 @@ jobs:
       working-directory: backend
     - run: bun ci
       working-directory: frontend
+    - name: Use the example settings
+      run: cp .env.example .env
     - run: bash scripts/generate-client.sh
     - run: docker compose build
     - run: docker compose down -v --remove-orphans
