@@ -112,13 +112,17 @@ test("A reply cut off by closing its tab is shown as stopped", async ({
   await otherTab.goto("/")
   await send(otherTab, `Closing soon ${id}`)
   await expect(otherTab.getByTestId("assistant-message")).toHaveText("Cut")
-  const url = otherTab.url()
+  await page.goto(otherTab.url())
+  await expect(page.getByTestId("assistant-message")).toHaveText("Cut")
+  await page.getByTestId("composer").fill(`Meanwhile ${id}`)
+  await expect(page.getByRole("button", { name: "Send" })).toBeDisabled()
+  await expect(page.getByTestId("message-status")).toHaveCount(0)
 
   await otherTab.close()
-  await page.goto(url)
 
-  await expect(page.getByTestId("assistant-message")).toHaveText("Cut")
   await expect(page.getByTestId("message-status")).toHaveText("Stopped")
+  await expect(page.getByRole("button", { name: "Send" })).toBeEnabled()
+  await page.getByTestId("composer").fill("")
 
   // A later reply streaming in doesn't make the cut-off one look arriving.
   await scriptReply(request, {
@@ -180,4 +184,36 @@ test("A draft in a new Conversation survives signing in again", async ({
       .getByTestId("conversation-list")
       .getByRole("link", { name: `Unsent ${id}` }),
   ).toHaveCount(0)
+})
+
+test("A reply whose tab froze is shown as stopped once the tab falls silent", async ({
+  page,
+  request,
+}) => {
+  const id = marker()
+  await scriptReply(request, {
+    match: id,
+    chunks: ["Crash ", "landing."],
+    delay_seconds: 30,
+  })
+  const otherTab = await page.context().newPage()
+  await otherTab.goto("/")
+  await send(otherTab, `Crashing soon ${id}`)
+  await expect(otherTab.getByTestId("assistant-message")).toHaveText("Crash")
+  await page.goto(otherTab.url())
+  await page.getByTestId("composer").fill(`Meanwhile ${id}`)
+  await expect(page.getByRole("button", { name: "Send" })).toBeDisabled()
+
+  // The tab freezes (as a crashed one would): it says nothing more, not
+  // even that its reply ended.
+  await otherTab.evaluate(() => {
+    BroadcastChannel.prototype.postMessage = () => {}
+  })
+
+  // Still arriving for a moment: the heartbeat is short, but not instant.
+  await expect(page.getByTestId("message-status")).toHaveCount(0)
+  await expect(page.getByTestId("message-status")).toHaveText("Stopped", {
+    timeout: 10_000,
+  })
+  await expect(page.getByRole("button", { name: "Send" })).toBeEnabled()
 })

@@ -7,34 +7,30 @@ import type {
   ReplyError,
 } from "./conversationStore"
 import { draftKey, restoreDraft } from "./drafts"
-import { signInAgain } from "./session"
+import {
+  announceReply,
+  announceReplyEnded,
+  isSettled,
+  isStreamingElsewhere,
+  subscribePresence,
+  watchOtherTabs,
+} from "./replyPresence"
+import { isSessionExpired, signInAgain } from "./session"
 
 /**
  * Sends owner Messages and streams the assistant's replies into the
  * Conversation store. A reply keeps streaming into its own Conversation while
- * the owner looks at another one.
- *
- * Only one reply streams into a Conversation at a time, across tabs: the tab
- * streaming it holds a Web Lock named after the Conversation, which the
- * browser releases if that tab closes. Other tabs look at the held locks to
- * tell a reply still arriving from one cut off. Web Locks need a secure
- * context (HTTPS or localhost); without them, each tab knows only about its
- * own replies.
+ * the owner looks at another one. Other tabs learn which Conversations this
+ * tab is streaming into through `replyPresence`, and the reverse.
  */
 
 /** Conversations this tab is streaming a reply into, with how to stop it. */
-const local = new Map<string, AbortController>()
-/** Conversations another tab is streaming a reply into. */
-let elsewhere = new Set<string>()
+const streamingHere = new Map<string, AbortController>()
 const listeners = new Set<() => void>()
 
-const LOCK_PREFIX = "knowledge-agent:reply:"
-const locks: LockManager | undefined = globalThis.navigator?.locks
-/** How often to check again while another tab streams, in case it crashes. */
-const POLL_MS = 2000
-
-const STOP = "stop"
-const DELETED = "deleted"
+/** Why a reply's request was aborted. */
+const STOPPED = "stopped by the owner"
+const DELETED = "Conversation deleted"
 
 function notify() {
   for (const listener of listeners) listener()
@@ -42,70 +38,24 @@ function notify() {
 
 function subscribe(listener: () => void) {
   listeners.add(listener)
-  return () => listeners.delete(listener)
-}
-
-let checking: Promise<void> | null = null
-let checkAgain = false
-let poll: ReturnType<typeof setTimeout> | undefined
-
-/** Learns which Conversations other tabs are streaming into. */
-function checkOtherTabs(): void {
-  if (!locks) return
-  if (checking) {
-    checkAgain = true
-    return
+  const unsubscribe = subscribePresence(listener)
+  return () => {
+    listeners.delete(listener)
+    unsubscribe()
   }
-  checking = (async () => {
-    try {
-      const { held = [] } = await locks.query()
-      const ids = new Set(
-        held
-          .map((lock) => lock.name ?? "")
-          .filter((name) => name.startsWith(LOCK_PREFIX))
-          .map((name) => name.slice(LOCK_PREFIX.length))
-          .filter((id) => !local.has(id)),
-      )
-      const same =
-        ids.size === elsewhere.size && [...ids].every((id) => elsewhere.has(id))
-      if (!same) {
-        elsewhere = ids
-        notify()
-      }
-      clearTimeout(poll)
-      if (ids.size > 0) poll = setTimeout(checkOtherTabs, POLL_MS)
-    } catch {
-      // Leave what is known as it is.
-    } finally {
-      checking = null
-      if (checkAgain) {
-        checkAgain = false
-        checkOtherTabs()
-      }
-    }
-  })()
 }
 
-/**
- * Takes the Conversation's reply lock. Resolves to a function that releases
- * it, or to null if another tab holds it.
- */
-function takeLock(conversationId: string): Promise<(() => void) | null> {
-  if (!locks) return Promise.resolve(() => {})
-  return new Promise((resolve) => {
-    void locks.request(
-      LOCK_PREFIX + conversationId,
-      { ifAvailable: true },
-      (lock) => {
-        if (!lock) {
-          resolve(null)
-          return
-        }
-        // Held until the returned promise settles.
-        return new Promise<void>((release) => resolve(release))
-      },
-    )
-  })
+function beginHere(conversationId: string, cancel: AbortController) {
+  streamingHere.set(conversationId, cancel)
+  announceReply(conversationId)
+  notify()
+}
+
+function endHere(conversationId: string, cancel: AbortController) {
+  if (streamingHere.get(conversationId) !== cancel) return
+  streamingHere.delete(conversationId)
+  announceReplyEnded(conversationId)
+  notify()
 }
 
 export type ReplyState = {
@@ -113,32 +63,31 @@ export type ReplyState = {
   streaming: boolean
   /** This tab is streaming it, so it can stop it. */
   stoppable: boolean
+  /**
+   * False just after the page opens, before other tabs have said what they
+   * are streaming: a reply saved as streaming may still be arriving.
+   */
+  settled: boolean
 }
 
 /** Whether a reply is streaming into a Conversation, and from where. */
-export function useReply(
-  store: ConversationStore,
-  conversationId: string | undefined,
-): ReplyState {
-  // Another tab saving a Conversation may mean it started or ended a reply.
-  useEffect(() => {
-    checkOtherTabs()
-    return store.subscribe(checkOtherTabs)
-  }, [store])
+export function useReply(conversationId: string | undefined): ReplyState {
+  useEffect(watchOtherTabs, [])
   const stoppable = useSyncExternalStore(
     subscribe,
-    () => conversationId !== undefined && local.has(conversationId),
+    () => conversationId !== undefined && streamingHere.has(conversationId),
   )
-  const streamingElsewhere = useSyncExternalStore(
+  const elsewhere = useSyncExternalStore(
     subscribe,
-    () => conversationId !== undefined && elsewhere.has(conversationId),
+    () => conversationId !== undefined && isStreamingElsewhere(conversationId),
   )
-  return { streaming: stoppable || streamingElsewhere, stoppable }
+  const settled = useSyncExternalStore(subscribe, isSettled)
+  return { streaming: stoppable || elsewhere, stoppable, settled }
 }
 
 /** Ends the reply streaming into a Conversation, keeping its text so far. */
 export function stopReply(conversationId: string) {
-  local.get(conversationId)?.abort(STOP)
+  streamingHere.get(conversationId)?.abort(STOPPED)
 }
 
 /**
@@ -160,28 +109,16 @@ export async function sendMessage(
     ...relayable(earlier),
     { author: "owner", content },
   ])
-  if (started.kind === "refused") {
+  if (!started.ok) {
     restoreDraft(draftKey(conversationId), content)
-    if (started.signedOut) signInAgain(conversationPath(conversationId))
+    refused(started, conversationId)
     return undefined
   }
 
   let id = conversationId
-  let { release } = started
   if (!id) {
-    // Locked before any Message is added, as an existing one is in `start`,
-    // so no other tab can send into it meanwhile. A new id is never locked.
     id = store.create().id
-    local.set(id, started.cancel)
-    notify()
-    release = (await takeLock(id)) ?? (() => {})
-    if (!store.get(id)) {
-      // Deleted in another tab while it was being locked.
-      release()
-      local.delete(id)
-      notify()
-      return undefined
-    }
+    beginHere(id, started.stream.cancel)
   }
   store.appendMessage(id, { author: "owner", content, status: "complete" })
   const reply = store.appendMessage(id, {
@@ -189,12 +126,8 @@ export async function sendMessage(
     content: "",
     status: "streaming",
   })
-  void finish(store, id, reply.id, { ...started, release })
+  void finish({ store, conversationId: id, replyId: reply.id }, started.stream)
   return id
-}
-
-function conversationPath(conversationId: string | undefined): string {
-  return conversationId ? `/?conversation=${conversationId}` : "/"
 }
 
 /**
@@ -209,8 +142,8 @@ export async function retryReply(
   const failed = messages[messages.length - 1]
   if (failed?.author !== "assistant" || failed.status !== "error") return
   const started = await start(conversationId, relayable(messages.slice(0, -1)))
-  if (started.kind === "refused") {
-    if (started.signedOut) signInAgain(conversationPath(conversationId))
+  if (!started.ok) {
+    refused(started, conversationId)
     return
   }
   store.updateMessage(conversationId, failed.id, {
@@ -218,7 +151,7 @@ export async function retryReply(
     status: "streaming",
     error: undefined,
   })
-  void finish(store, conversationId, failed.id, started)
+  void finish({ store, conversationId, replyId: failed.id }, started.stream)
 }
 
 /** Only Messages that make sense to the model: no failed or empty replies. */
@@ -230,65 +163,55 @@ function relayable(messages: Message[]): ChatMessage[] {
 
 type Events = AsyncGenerator<ChatStreamEvent>
 
-/** A reply the server has agreed to give. */
-type Streaming = {
-  /** Aborted to stop the reply, with STOP or DELETED as the reason. */
+/** A reply the server has agreed to give, or one it couldn't be asked for. */
+type ReplyStream = {
+  /** Aborted, with STOPPED or DELETED as the reason, to end the reply. */
   cancel: AbortController
-  /** Releases the Conversation's reply lock. */
-  release: () => void
   events: Events
 }
 
-type Started =
-  | ({ kind: "started" } & Streaming)
-  | { kind: "refused"; signedOut: boolean }
+type Refusal = { ok: false; signedOut: boolean }
+type Started = { ok: true; stream: ReplyStream } | Refusal
+
+function refused({ signedOut }: Refusal, conversationId: string | undefined) {
+  if (signedOut) {
+    signInAgain(conversationId ? `/?conversation=${conversationId}` : "/")
+  }
+}
 
 /**
- * Takes the Conversation's reply lock and asks the server for a reply, before
- * anything is added to the Conversation: an expired session, another tab's
- * reply or a Stop this early leaves it untouched. A server that can't be
- * reached still starts the reply, so that it fails visibly, with Retry.
+ * Asks the server for a reply before anything is added to the Conversation,
+ * so an expired session, another tab's reply or a Stop this early leaves it
+ * untouched. A server that can't be reached still starts the reply, so that
+ * it fails visibly, with Retry.
  */
 async function start(
   conversationId: string | undefined,
   messages: ChatMessage[],
 ): Promise<Started> {
+  if (
+    conversationId &&
+    (streamingHere.has(conversationId) || isStreamingElsewhere(conversationId))
+  ) {
+    return { ok: false, signedOut: false }
+  }
   const cancel = new AbortController()
-  let release: (() => void) | null = null
-  const refuse = (signedOut: boolean): Started => {
-    release?.()
-    if (conversationId && local.get(conversationId) === cancel) {
-      local.delete(conversationId)
-      notify()
-    }
-    return { kind: "refused", signedOut }
+  // A new Conversation is marked once it has an id, in `sendMessage`.
+  if (conversationId) beginHere(conversationId, cancel)
+  const refuse = (signedOut: boolean): Refusal => {
+    if (conversationId) endHere(conversationId, cancel)
+    return { ok: false, signedOut }
   }
 
-  if (conversationId) {
-    if (local.has(conversationId) || elsewhere.has(conversationId)) {
-      return { kind: "refused", signedOut: false }
-    }
-    local.set(conversationId, cancel)
-    notify()
-    release = await takeLock(conversationId)
-    if (!release) {
-      checkOtherTabs()
-      return refuse(false)
-    }
-  }
-
-  let events: Events
   try {
     const opened = await openReply(messages, cancel.signal)
-    // An expired or invalid token: 403 from this backend, 401 without one.
-    if (opened.status === 401 || opened.status === 403) return refuse(true)
-    events = opened.status === 200 ? opened.events : noReply()
+    if (isSessionExpired(opened.status)) return refuse(true)
+    const events = opened.status === 200 ? opened.events : noReply()
+    return { ok: true, stream: { cancel, events } }
   } catch {
     if (cancel.signal.aborted) return refuse(false)
-    events = noReply()
+    return { ok: true, stream: { cancel, events: noReply() } }
   }
-  // A new Conversation is locked once it has an id, in `sendMessage`.
-  return { kind: "started", cancel, release: release ?? (() => {}), events }
 }
 
 /** The events of a reply the server did not give. */
@@ -296,13 +219,16 @@ async function* noReply(): Events {
   yield { type: "error", kind: "connection_error" }
 }
 
+/** The Message a reply streams into. */
+type ReplyTarget = {
+  store: ConversationStore
+  conversationId: string
+  replyId: string
+}
+
 /** Streams the reply into its Message, then saves how it ended. */
-async function finish(
-  store: ConversationStore,
-  conversationId: string,
-  replyId: string,
-  { cancel, release, events }: Streaming,
-) {
+async function finish(target: ReplyTarget, { cancel, events }: ReplyStream) {
+  const { store, conversationId, replyId } = target
   // Deleting the Conversation cancels its reply, so no more tokens are spent.
   const unsubscribe = store.subscribe(() => {
     if (!store.get(conversationId)) cancel.abort(DELETED)
@@ -310,26 +236,23 @@ async function finish(
 
   let ending: Ending
   try {
-    ending = await read(store, conversationId, replyId, events)
+    ending = await read(target, events)
   } catch {
     ending =
-      cancel.signal.reason === STOP
+      cancel.signal.reason === STOPPED
         ? { status: "stopped" }
         : { status: "error", error: "connection" }
   } finally {
     unsubscribe()
   }
 
-  // Let go of the lock first, so other tabs see the reply end along with it.
-  release()
-  if (!cancel.signal.aborted || cancel.signal.reason === STOP) {
+  if (cancel.signal.reason !== DELETED) {
     store.updateMessage(conversationId, replyId, {
       status: ending.status,
       ...(ending.status === "error" ? { error: ending.error } : {}),
     })
   }
-  local.delete(conversationId)
-  notify()
+  endHere(conversationId, cancel)
 }
 
 type Ending =
@@ -337,9 +260,7 @@ type Ending =
   | { status: "error"; error: ReplyError }
 
 async function read(
-  store: ConversationStore,
-  conversationId: string,
-  replyId: string,
+  { store, conversationId, replyId }: ReplyTarget,
   events: Events,
 ): Promise<Ending> {
   let text = ""
