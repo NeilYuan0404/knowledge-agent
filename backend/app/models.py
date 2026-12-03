@@ -1,7 +1,8 @@
 import uuid
 from datetime import UTC, datetime
+from typing import Literal
 
-from pydantic import EmailStr
+from pydantic import EmailStr, field_validator
 from sqlmodel import Field, SQLModel
 
 
@@ -53,7 +54,9 @@ class UserPublic(UserBase):
     created_at: datetime | None = None
 
 
-class Message(SQLModel):
+class StatusMessage(SQLModel):
+    """A plain status reply, e.g. "Password updated". Not a Conversation Message."""
+
     message: str
 
 
@@ -66,3 +69,20 @@ class Token(SQLModel):
 # Contents of JWT token
 class TokenPayload(SQLModel):
     sub: str | None = None
+
+
+# Chat: the browser sends a Conversation's Messages; the server keeps none.
+class Message(SQLModel):
+    author: Literal["owner", "assistant"]
+    content: str
+
+
+class ChatRequest(SQLModel):
+    messages: list[Message]
+
+    @field_validator("messages")
+    @classmethod
+    def _last_message_is_from_owner(cls, messages: list[Message]) -> list[Message]:
+        if not messages or messages[-1].author != "owner":
+            raise ValueError("A Conversation must end with a Message from the owner")
+        return messages

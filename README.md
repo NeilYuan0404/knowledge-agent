@@ -44,6 +44,7 @@ Prerequisites: [Docker](https://docs.docker.com/get-docker/),
 cp .env.example .env
 #    Replace every "replace-with-..." placeholder in .env.
 #    The password in DATABASE_URL must match POSTGRES_PASSWORD.
+#    LLM_* point at any OpenAI-compatible chat-completions endpoint.
 
 # 2. Start PostgreSQL
 docker compose up -d db
@@ -77,7 +78,7 @@ docker compose watch          # app at http://localhost:8000, Adminer at :8080
 | Backend format               | `cd backend && uv run bash scripts/format.sh`    |
 | Full-stack tests in Docker   | `bash scripts/test.sh`                           |
 | Frontend lint                | `bun run lint`                                   |
-| Frontend E2E tests           | `bun run test` (Playwright, needs the backend running) |
+| Frontend E2E tests           | `bun run test` (Playwright; starts its own backend on :8001 against a fake model provider, needs the `db` container) |
 | Regenerate the API client    | `bash scripts/generate-client.sh`                |
 | New DB migration             | `cd backend && uv run alembic revision --autogenerate -m "..."` |
 | Install git hooks            | `uv run prek install -f`                         |

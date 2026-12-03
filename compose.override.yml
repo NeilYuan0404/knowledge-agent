@@ -66,6 +66,14 @@ services:
       FASTAPI_ENV: "development"
 
 
+  # The fake OpenAI-compatible model provider, for Playwright in Docker. Point
+  # the backend at it with LLM_BASE_URL=http://fake-llm:8765/v1.
+  fake-llm:
+    image: backend:latest
+    command: ["python", "-m", "tests.fake_provider", "--host", "0.0.0.0", "--port", "8765"]
+    volumes:
+      - ./backend/tests:/app/backend/tests
+
   playwright:
     build:
       context: .
@@ -75,7 +83,9 @@ services:
     ipc: host
     depends_on:
       - backend
+      - fake-llm
     environment:
+      - FAKE_PROVIDER_URL=http://fake-llm:8765
       - FIRST_SUPERUSER=${FIRST_SUPERUSER:?Variable not set}
       - FIRST_SUPERUSER_PASSWORD=${FIRST_SUPERUSER_PASSWORD:?Variable not set}
       - PLAYWRIGHT_BASE_URL=http://backend:8000

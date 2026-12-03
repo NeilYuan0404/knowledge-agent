@@ -45,6 +45,11 @@ jobs:
     if: ${{ needs.changes.outputs.changed == 'true' }}
     timeout-minutes: 15
     runs-on: ubuntu-latest
+    env:
+      # The backend talks to the fake model provider, never a real, paid API.
+      LLM_BASE_URL: http://fake-llm:8765/v1
+      LLM_API_KEY: fake-key
+      LLM_CHAT_MODEL: fake-model
     strategy:
       matrix:
         shardIndex: [1, 2, 3, 4]
