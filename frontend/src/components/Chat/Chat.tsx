@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router"
 import { RotateCcw, SendHorizontal, Square } from "lucide-react"
-import { type KeyboardEvent, useEffect, useRef } from "react"
+import { type KeyboardEvent, useEffect, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -9,9 +9,8 @@ import {
   useIsPersistent,
 } from "@/hooks/useConversations"
 import type { Message } from "@/lib/conversationStore"
-import { useDraft } from "@/lib/drafts"
+import { draftKey, useDraft } from "@/lib/drafts"
 import {
-  isArriving,
   type ReplyState,
   retryReply,
   sendMessage,
@@ -28,7 +27,9 @@ export function Chat({ conversationId }: { conversationId?: string }) {
   const reply = useReply(store, conversationId)
   const navigate = useNavigate()
   // Kept per Conversation, so it survives a reload or signing in again.
-  const [draft, setDraft] = useDraft(conversationId ?? "new")
+  const [draft, setDraft] = useDraft(draftKey(conversationId))
+  // A first Message waiting for the server, before its Conversation exists.
+  const [starting, setStarting] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
   const messages = conversation?.messages ?? []
 
@@ -45,9 +46,11 @@ export function Chat({ conversationId }: { conversationId?: string }) {
 
   function send() {
     const content = draft.trim()
-    if (!content || reply.streaming) return
+    if (!content || reply.streaming || starting) return
     setDraft("")
+    if (!conversation) setStarting(true)
     void sendMessage(store, conversation?.id, content).then((id) => {
+      setStarting(false)
       if (id && !conversation) {
         void navigate({ to: "/", search: { conversation: id }, replace: true })
       }
@@ -88,6 +91,13 @@ export function Chat({ conversationId }: { conversationId?: string }) {
             key={message.id}
             message={message}
             reply={reply}
+            // Only the last Message can be arriving: an earlier one left
+            // "streaming" was cut off.
+            arriving={
+              index === messages.length - 1 &&
+              message.status === "streaming" &&
+              reply.streaming
+            }
             onRetry={
               index === messages.length - 1 && conversation
                 ? () => void retryReply(store, conversation.id)
@@ -129,7 +139,7 @@ export function Chat({ conversationId }: { conversationId?: string }) {
             type="submit"
             size="icon"
             aria-label="Send"
-            disabled={reply.streaming || !draft.trim()}
+            disabled={reply.streaming || starting || !draft.trim()}
           >
             <SendHorizontal />
           </Button>
@@ -154,17 +164,19 @@ const errorText = {
 function MessageBubble({
   message,
   reply,
+  arriving,
   onRetry,
 }: {
   message: Message
   reply: ReplyState
+  arriving: boolean
   /** Given only for the Conversation's last Message. */
   onRetry?: () => void
 }) {
   const failed = message.status === "error"
   // A reply left "streaming" that no tab is streaming was cut off.
   const note =
-    message.status === "complete" || isArriving(message, reply)
+    message.status === "complete" || arriving
       ? null
       : failed
         ? message.error

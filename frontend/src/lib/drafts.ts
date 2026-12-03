@@ -7,6 +7,11 @@ import { useCallback, useSyncExternalStore } from "react"
  */
 
 const PREFIX = "knowledge-agent:draft:"
+
+/** The key of a Conversation's draft; no id means a new Conversation. */
+export function draftKey(conversationId: string | undefined): string {
+  return conversationId ?? "new"
+}
 /** Used when sessionStorage can't be (some private windows). */
 const memory = new Map<string, string>()
 const listeners = new Set<() => void>()

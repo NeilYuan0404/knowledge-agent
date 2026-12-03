@@ -76,9 +76,7 @@ class FakeProviderState:
         return None
 
     def should_fail(self, script: Script) -> bool:
-        """Whether this request fails, counting it against ``fail_times``."""
-        if script.fail_status is None:
-            return False
+        """Whether a request ``script`` fails, counting it against ``fail_times``."""
         if script.fail_times is None:
             return True
         with self.lock:
@@ -122,10 +120,10 @@ def create_app(state: FakeProviderState | None = None) -> FastAPI:
         last_content = body["messages"][-1]["content"]
         script = state.script_for(last_content) or _default_script(last_content)
 
-        if state.should_fail(script):
+        if script.fail_status is not None and state.should_fail(script):
             return JSONResponse(
                 {"error": {"message": "scripted failure"}},
-                status_code=script.fail_status or 500,
+                status_code=script.fail_status,
             )
 
         include_usage = body.get("stream_options", {}).get("include_usage", False)

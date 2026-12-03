@@ -6,7 +6,7 @@ import type {
   Message,
   ReplyError,
 } from "./conversationStore"
-import { restoreDraft } from "./drafts"
+import { draftKey, restoreDraft } from "./drafts"
 import { signInAgain } from "./session"
 
 /**
@@ -136,11 +136,6 @@ export function useReply(
   return { streaming: stoppable || streamingElsewhere, stoppable }
 }
 
-/** Whether `message` is a reply still arriving, as opposed to one cut off. */
-export function isArriving(message: Message, reply: ReplyState): boolean {
-  return message.status === "streaming" && reply.streaming
-}
-
 /** Ends the reply streaming into a Conversation, keeping its text so far. */
 export function stopReply(conversationId: string) {
   local.get(conversationId)?.abort(STOP)
@@ -158,7 +153,6 @@ export async function sendMessage(
   conversationId: string | undefined,
   content: string,
 ): Promise<string | undefined> {
-  const draftKey = conversationId ?? "new"
   const earlier = conversationId
     ? (store.get(conversationId)?.messages ?? [])
     : []
@@ -167,19 +161,27 @@ export async function sendMessage(
     { author: "owner", content },
   ])
   if (started.kind === "refused") {
-    restoreDraft(draftKey, content)
-    if (started.signedOut) {
-      signInAgain(conversationId ? `/?conversation=${conversationId}` : "/")
-    }
+    restoreDraft(draftKey(conversationId), content)
+    if (started.signedOut) signInAgain(conversationPath(conversationId))
     return undefined
   }
 
-  const { cancel, release, events } = started
   let id = conversationId
+  let { release } = started
   if (!id) {
+    // Locked before any Message is added, as an existing one is in `start`,
+    // so no other tab can send into it meanwhile. A new id is never locked.
     id = store.create().id
-    local.set(id, cancel)
+    local.set(id, started.cancel)
     notify()
+    release = (await takeLock(id)) ?? (() => {})
+    if (!store.get(id)) {
+      // Deleted in another tab while it was being locked.
+      release()
+      local.delete(id)
+      notify()
+      return undefined
+    }
   }
   store.appendMessage(id, { author: "owner", content, status: "complete" })
   const reply = store.appendMessage(id, {
@@ -187,8 +189,12 @@ export async function sendMessage(
     content: "",
     status: "streaming",
   })
-  void finish(store, id, reply.id, cancel, release, events)
+  void finish(store, id, reply.id, { ...started, release })
   return id
+}
+
+function conversationPath(conversationId: string | undefined): string {
+  return conversationId ? `/?conversation=${conversationId}` : "/"
 }
 
 /**
@@ -204,7 +210,7 @@ export async function retryReply(
   if (failed?.author !== "assistant" || failed.status !== "error") return
   const started = await start(conversationId, relayable(messages.slice(0, -1)))
   if (started.kind === "refused") {
-    if (started.signedOut) signInAgain(`/?conversation=${conversationId}`)
+    if (started.signedOut) signInAgain(conversationPath(conversationId))
     return
   }
   store.updateMessage(conversationId, failed.id, {
@@ -212,8 +218,7 @@ export async function retryReply(
     status: "streaming",
     error: undefined,
   })
-  const { cancel, release, events } = started
-  void finish(store, conversationId, failed.id, cancel, release, events)
+  void finish(store, conversationId, failed.id, started)
 }
 
 /** Only Messages that make sense to the model: no failed or empty replies. */
@@ -225,14 +230,17 @@ function relayable(messages: Message[]): ChatMessage[] {
 
 type Events = AsyncGenerator<ChatStreamEvent>
 
+/** A reply the server has agreed to give. */
+type Streaming = {
+  /** Aborted to stop the reply, with STOP or DELETED as the reason. */
+  cancel: AbortController
+  /** Releases the Conversation's reply lock. */
+  release: () => void
+  events: Events
+}
+
 type Started =
-  | {
-      kind: "started"
-      cancel: AbortController
-      /** Releases the reply lock; null for a new Conversation, not locked yet. */
-      release: (() => void) | null
-      events: Events
-    }
+  | ({ kind: "started" } & Streaming)
   | { kind: "refused"; signedOut: boolean }
 
 /**
@@ -279,7 +287,8 @@ async function start(
     if (cancel.signal.aborted) return refuse(false)
     events = noReply()
   }
-  return { kind: "started", cancel, release, events }
+  // A new Conversation is locked once it has an id, in `sendMessage`.
+  return { kind: "started", cancel, release: release ?? (() => {}), events }
 }
 
 /** The events of a reply the server did not give. */
@@ -292,17 +301,12 @@ async function finish(
   store: ConversationStore,
   conversationId: string,
   replyId: string,
-  cancel: AbortController,
-  lockRelease: (() => void) | null,
-  events: Events,
+  { cancel, release, events }: Streaming,
 ) {
   // Deleting the Conversation cancels its reply, so no more tokens are spent.
   const unsubscribe = store.subscribe(() => {
     if (!store.get(conversationId)) cancel.abort(DELETED)
   })
-  // A new Conversation is locked only now that it has an id; no other tab
-  // can be streaming into it yet.
-  const release = lockRelease ?? (await takeLock(conversationId))
 
   let ending: Ending
   try {
@@ -317,7 +321,7 @@ async function finish(
   }
 
   // Let go of the lock first, so other tabs see the reply end along with it.
-  release?.()
+  release()
   if (!cancel.signal.aborted || cancel.signal.reason === STOP) {
     store.updateMessage(conversationId, replyId, {
       status: ending.status,

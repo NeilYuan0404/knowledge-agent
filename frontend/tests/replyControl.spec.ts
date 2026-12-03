@@ -119,7 +119,16 @@ test("A reply cut off by closing its tab is shown as stopped", async ({
 
   await expect(page.getByTestId("assistant-message")).toHaveText("Cut")
   await expect(page.getByTestId("message-status")).toHaveText("Stopped")
-  await expect(page.getByRole("button", { name: "Send" })).toBeVisible()
+
+  // A later reply streaming in doesn't make the cut-off one look arriving.
+  await scriptReply(request, {
+    match: `Again ${id}`,
+    chunks: ["Again ", "slowly."],
+    delay_seconds: 5,
+  })
+  await send(page, `Again ${id}`)
+  await expect(page.getByTestId("assistant-message").last()).toHaveText("Again")
+  await expect(page.getByTestId("message-status")).toHaveText("Stopped")
 })
 
 test("When the session expires, the owner signs in again and finds their draft", async ({
