@@ -13,6 +13,8 @@ type Script = {
   chunks?: string[]
   delay_seconds?: number
   fail_status?: number
+  /** Fail only the first this many matching requests. */
+  fail_times?: number
 }
 
 export async function scriptReply(request: APIRequestContext, script: Script) {

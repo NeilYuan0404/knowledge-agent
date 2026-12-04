@@ -12,6 +12,7 @@ import { client } from "./client/client.gen"
 import { ThemeProvider } from "./components/theme-provider"
 import { Toaster } from "./components/ui/sonner"
 import "./index.css"
+import { isSessionExpired, signInAgain } from "./lib/session"
 import { routeTree } from "./routeTree.gen"
 
 client.setConfig({
@@ -20,12 +21,8 @@ client.setConfig({
 })
 
 const handleApiError = (error: Error) => {
-  if (
-    error instanceof AxiosError &&
-    [401, 403].includes(error.response?.status ?? 0)
-  ) {
-    localStorage.removeItem("access_token")
-    window.location.href = "/login"
+  if (error instanceof AxiosError && isSessionExpired(error.response?.status)) {
+    signInAgain()
   }
 }
 const queryClient = new QueryClient({

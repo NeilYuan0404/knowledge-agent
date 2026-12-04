@@ -17,10 +17,16 @@ export type ChatStreamEvent =
   | { type: "done" }
   | { type: "error"; kind: string }
 
-export async function* streamReply(
+/**
+ * Sends a Conversation to the chat endpoint. Resolves once the server has
+ * answered, before any of the reply arrives: `status` 200 means `events` will
+ * stream it, anything else (such as 403 for an expired session) means there
+ * is no reply. Rejects if the server cannot be reached or `signal` aborts.
+ */
+export async function openReply(
   messages: ChatMessage[],
   signal?: AbortSignal,
-): AsyncGenerator<ChatStreamEvent> {
+): Promise<{ status: number; events: AsyncGenerator<ChatStreamEvent> }> {
   const response = await fetch(
     `${import.meta.env.VITE_API_URL ?? ""}/api/v1/chat/`,
     {
@@ -34,11 +40,15 @@ export async function* streamReply(
       signal,
     },
   )
-  if (!response.ok || !response.body) {
-    yield { type: "error", kind: `http_${response.status}` }
-    return
-  }
+  // A 200 with no body to read has no reply either.
+  const status = response.body ? response.status : 500
+  return { status, events: readEvents(response) }
+}
 
+async function* readEvents(
+  response: Response,
+): AsyncGenerator<ChatStreamEvent> {
+  if (response.status !== 200 || !response.body) return
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
   let buffer = ""
   while (true) {

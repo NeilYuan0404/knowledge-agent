@@ -325,9 +325,8 @@ test("A reply cut off without the server saying why is shown as failed", async (
   await page.getByTestId("composer").fill(`Cut off ${id}`)
   await page.getByTestId("composer").press("Enter")
 
-  await expect(page.getByRole("alert")).toContainText("Could not reach")
-  await expect(page.getByTestId("message-status")).toHaveText(
-    "This reply failed.",
+  await expect(page.getByRole("alert")).toContainText(
+    "Could not get a reply from the server.",
   )
   await expect(page.getByTestId("assistant-message")).toHaveText("Half a rep")
 })

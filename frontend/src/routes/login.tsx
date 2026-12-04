@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input"
 import { LoadingButton } from "@/components/ui/loading-button"
 import { PasswordInput } from "@/components/ui/password-input"
 import useAuth, { isLoggedIn } from "@/hooks/useAuth"
+import { safeRedirect } from "@/lib/session"
 
 const formSchema = z.object({
   username: z.email({ message: "Invalid email address" }),
@@ -28,13 +29,17 @@ const formSchema = z.object({
 
 type FormData = z.infer<typeof formSchema>
 
+const searchSchema = z.object({
+  /** Where to go after signing in: set when a session expired. */
+  redirect: z.string().optional().catch(undefined),
+})
+
 export const Route = createFileRoute("/login")({
   component: Login,
-  beforeLoad: async () => {
+  validateSearch: searchSchema,
+  beforeLoad: async ({ search }) => {
     if (isLoggedIn()) {
-      throw redirect({
-        to: "/",
-      })
+      throw redirect({ href: safeRedirect(search.redirect) })
     }
   },
   head: () => ({

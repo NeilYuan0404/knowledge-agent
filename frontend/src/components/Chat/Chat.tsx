@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router"
-import { SendHorizontal } from "lucide-react"
+import { RotateCcw, SendHorizontal, Square } from "lucide-react"
 import { type KeyboardEvent, useEffect, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
@@ -9,7 +9,8 @@ import {
   useIsPersistent,
 } from "@/hooks/useConversations"
 import type { Message } from "@/lib/conversationStore"
-import { sendMessage, useReply } from "@/lib/replies"
+import { draftKey, useDraft } from "@/lib/drafts"
+import { retryReply, sendMessage, stopReply, useReply } from "@/lib/replies"
 import { cn } from "@/lib/utils"
 
 /** One Conversation, or a new one when `conversationId` is not given. */
@@ -19,8 +20,18 @@ export function Chat({ conversationId }: { conversationId?: string }) {
   const persistent = useIsPersistent()
   const reply = useReply(conversationId)
   const navigate = useNavigate()
-  const [draft, setDraft] = useState("")
+  // Kept per Conversation, so it survives a reload or signing in again.
+  const [draft, setDraft] = useDraft(draftKey(conversationId))
+  // A first Message waiting for the server, before its Conversation exists.
+  const [starting, setStarting] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
   const messages = conversation?.messages ?? []
 
   // A link to a Conversation that was deleted, or never existed here.
@@ -36,13 +47,16 @@ export function Chat({ conversationId }: { conversationId?: string }) {
 
   function send() {
     const content = draft.trim()
-    if (!content || reply.streaming) return
+    if (!content || reply.streaming || starting) return
     setDraft("")
-    const id = conversation?.id ?? store.create().id
-    void sendMessage(store, id, content)
-    if (!conversation) {
-      void navigate({ to: "/", search: { conversation: id }, replace: true })
-    }
+    if (!conversation) setStarting(true)
+    void sendMessage(store, conversation?.id, content).then((id) => {
+      if (!mounted.current) return // The owner has moved on.
+      setStarting(false)
+      if (id && !conversation) {
+        void navigate({ to: "/", search: { conversation: id }, replace: true })
+      }
+    })
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -55,10 +69,6 @@ export function Chat({ conversationId }: { conversationId?: string }) {
       send()
     }
   }
-
-  const streamingId = reply.streaming
-    ? messages[messages.length - 1]?.id
-    : undefined
 
   return (
     <div className="flex h-[calc(100svh-10rem)] flex-col gap-4">
@@ -78,21 +88,27 @@ export function Chat({ conversationId }: { conversationId?: string }) {
             Ask anything to start a Conversation.
           </p>
         )}
-        {messages.map((message) => (
-          <MessageBubble
-            key={message.id}
-            message={message}
-            streaming={message.id === streamingId}
-          />
-        ))}
-        {reply.error && (
-          <div
-            role="alert"
-            className="rounded-lg border border-destructive/50 px-4 py-2 text-destructive"
-          >
-            {reply.error}
-          </div>
-        )}
+        {messages.map((message, index) => {
+          const last = index === messages.length - 1
+          return (
+            <MessageBubble
+              key={message.id}
+              message={message}
+              // Only the last Message can be arriving: an earlier one left
+              // "streaming" was cut off.
+              arriving={
+                last &&
+                message.status === "streaming" &&
+                (reply.streaming || !reply.settled)
+              }
+              onRetry={
+                last && conversation && !reply.streaming
+                  ? () => void retryReply(store, conversation.id)
+                  : undefined
+              }
+            />
+          )
+        })}
         <div ref={bottomRef} />
       </div>
       <form
@@ -112,14 +128,26 @@ export function Chat({ conversationId }: { conversationId?: string }) {
           onKeyDown={onKeyDown}
           className="flex-1 resize-none rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30 md:text-sm"
         />
-        <Button
-          type="submit"
-          size="icon"
-          aria-label="Send"
-          disabled={reply.streaming || !draft.trim()}
-        >
-          <SendHorizontal />
-        </Button>
+        {reply.stoppable && conversationId ? (
+          <Button
+            type="button"
+            size="icon"
+            variant="outline"
+            aria-label="Stop"
+            onClick={() => stopReply(conversationId)}
+          >
+            <Square />
+          </Button>
+        ) : (
+          <Button
+            type="submit"
+            size="icon"
+            aria-label="Send"
+            disabled={reply.streaming || starting || !draft.trim()}
+          >
+            <SendHorizontal />
+          </Button>
+        )}
       </form>
       <p
         data-testid="storage-notice"
@@ -132,19 +160,32 @@ export function Chat({ conversationId }: { conversationId?: string }) {
   )
 }
 
+const errorText = {
+  provider: "The model provider failed to reply.",
+  connection: "Could not get a reply from the server.",
+}
+
 function MessageBubble({
   message,
-  streaming,
+  arriving,
+  onRetry,
 }: {
   message: Message
-  streaming: boolean
+  /** Still streaming in, here or in another tab. */
+  arriving: boolean
+  /** Given when the Message is a failed reply that can be retried now. */
+  onRetry?: () => void
 }) {
-  const note =
-    streaming || message.status === "complete"
-      ? null
-      : message.status === "stopped"
-        ? "Stopped"
+  const error =
+    message.status === "error"
+      ? message.error
+        ? errorText[message.error]
         : "This reply failed."
+      : null
+  // A reply left "streaming" that no tab is streaming was cut off.
+  const stopped =
+    message.status === "stopped" ||
+    (message.status === "streaming" && !arriving)
   return (
     <div
       className={cn(
@@ -152,7 +193,7 @@ function MessageBubble({
         message.author === "owner" ? "ml-auto" : "mr-auto",
       )}
     >
-      {(message.content || !note) && (
+      {(message.content || arriving || message.status === "complete") && (
         <div
           data-testid={`${message.author}-message`}
           className={cn(
@@ -165,13 +206,28 @@ function MessageBubble({
           {message.content}
         </div>
       )}
-      {note && (
+      {stopped && (
         <p
           data-testid="message-status"
           className="mt-1 text-muted-foreground text-xs"
         >
-          {note}
+          Stopped
         </p>
+      )}
+      {error && (
+        <div
+          role="alert"
+          data-testid="message-status"
+          className="flex items-center gap-3 rounded-lg border border-destructive/50 px-4 py-2 text-destructive text-sm"
+        >
+          <span className="flex-1">{error}</span>
+          {onRetry && (
+            <Button type="button" size="sm" variant="outline" onClick={onRetry}>
+              <RotateCcw />
+              Retry
+            </Button>
+          )}
+        </div>
       )}
     </div>
   )
