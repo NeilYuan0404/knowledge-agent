@@ -38,10 +38,6 @@ def test_health_check(client: TestClient) -> None:
     assert response.json() is True
 
 
-def get_profile(client: TestClient, token: str) -> int:
-    return profile_response(client, token).status_code
-
-
 def profile_response(client: TestClient, token: str) -> httpx.Response:
     return client.get(
         f"{settings.API_V1_STR}/users/me",
@@ -81,7 +77,7 @@ def test_profile_refuses_a_token_for_a_deleted_user(
     token = create_access_token(user.id, timedelta(minutes=5))
     db.delete(user)
     db.commit()
-    assert get_profile(client, token) == 404
+    assert profile_response(client, token).status_code == 404
 
 
 def test_profile_refuses_an_inactive_user(client: TestClient, db: Session) -> None:
@@ -90,4 +86,4 @@ def test_profile_refuses_an_inactive_user(client: TestClient, db: Session) -> No
     db.add(user)
     db.commit()
     token = create_access_token(user.id, timedelta(minutes=5))
-    assert get_profile(client, token) == 400
+    assert profile_response(client, token).status_code == 400

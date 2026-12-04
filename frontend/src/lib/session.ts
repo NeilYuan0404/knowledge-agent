@@ -2,7 +2,8 @@
 
 /**
  * Whether an HTTP status means the session has ended: 401, for a missing,
- * expired or invalid token. A 403 refuses a signed-in owner, so it does not.
+ * expired or invalid token. A 403, should the server send one, refuses a
+ * signed-in owner rather than ending the session.
  */
 export function isSessionExpired(status: number | undefined): boolean {
   return status === 401
