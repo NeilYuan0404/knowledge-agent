@@ -7,8 +7,10 @@ from typing import Any
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import OperationalError
 from sqlmodel import Session, delete, select, text
 
+from app import usage
 from app.core.config import settings
 from app.main import app
 from app.models import ModelRequest
@@ -286,10 +288,13 @@ def test_disconnecting_mid_reply_records_the_usage_so_far_as_stopped(
         assert first_line == "event: delta"
     # Leaving the block closes the connection while the reply is still coming.
 
+    # The server records the row, then logs: wait for both.
     deadline = time.monotonic() + 3
     rows: list[ModelRequest] = []
-    while not rows and time.monotonic() < deadline:
+    logged: list[logging.LogRecord] = []
+    while not (rows and logged) and time.monotonic() < deadline:
         rows = model_requests()
+        logged = [r for r in caplog.records if r.name == "app.chat"]
         time.sleep(0.05)
     [row] = rows
     assert row.outcome == "stopped"
@@ -297,7 +302,7 @@ def test_disconnecting_mid_reply_records_the_usage_so_far_as_stopped(
     # The 40 characters received: about 10 tokens.
     assert row.output_tokens == 10
     assert row.input_tokens > 0
-    [record] = [r for r in caplog.records if r.name == "app.chat"]
+    [record] = logged
     assert record.outcome == "stopped"  # type: ignore[attr-defined]
 
 
@@ -517,3 +522,97 @@ def test_nothing_is_recorded_when_no_provider_is_configured(
         ("error", {"kind": "provider_error"})
     ]
     assert model_requests() == []
+
+
+def test_usage_reported_with_a_missing_count_is_estimated_not_an_error(
+    client: TestClient,
+    superuser_token_headers: dict[str, str],
+    fake_provider: FakeProviderState,
+    model_requests: Callable[[], list[ModelRequest]],
+) -> None:
+    usage = '{"prompt_tokens": 7, "completion_tokens": null}'
+    fake_provider.scripts.append(
+        Script(
+            match="Hello",
+            raw_data=[
+                f'{{"choices": [{{"delta": {{"content": "Hi"}}}}], "usage": {usage}}}',
+                "[DONE]",
+            ],
+        )
+    )
+    response = client.post(
+        CHAT_URL, headers=superuser_token_headers, json={"messages": [owner("Hello")]}
+    )
+
+    assert without_usage(parse_sse(response.text)) == [
+        ("delta", {"text": "Hi"}),
+        ("done", {}),
+    ]
+    [row] = model_requests()
+    assert row.outcome == "completed"
+    assert row.estimated is True
+
+
+def test_nothing_is_recorded_when_the_provider_cannot_be_reached(
+    client: TestClient,
+    superuser_token_headers: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+    model_requests: Callable[[], list[ModelRequest]],
+) -> None:
+    # Nothing listens on port 1, so the connection is refused.
+    monkeypatch.setattr(settings, "LLM_BASE_URL", "http://127.0.0.1:1/v1")
+    response = client.post(
+        CHAT_URL, headers=superuser_token_headers, json={"messages": [owner("Hello")]}
+    )
+
+    assert without_usage(parse_sse(response.text)) == [
+        ("error", {"kind": "provider_error"})
+    ]
+    assert model_requests() == []
+
+
+def test_a_finished_reply_still_ends_with_done_when_recording_usage_fails(
+    client: TestClient,
+    superuser_token_headers: dict[str, str],
+    fake_provider: FakeProviderState,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    def database_down(*_args: object) -> None:
+        raise OperationalError("INSERT", {}, Exception("connection refused"))
+
+    monkeypatch.setattr(usage, "record", database_down)
+    fake_provider.scripts.append(Script(match="Hello", chunks=["Hi"]))
+    caplog.set_level(logging.INFO)
+
+    response = client.post(
+        CHAT_URL, headers=superuser_token_headers, json={"messages": [owner("Hello")]}
+    )
+
+    assert without_usage(parse_sse(response.text)) == [
+        ("delta", {"text": "Hi"}),
+        ("done", {}),
+    ]
+    [record] = [
+        r for r in caplog.records if r.name == "app.chat" and r.msg.startswith("chat")
+    ]
+    assert record.outcome == "completed"  # type: ignore[attr-defined]
+
+
+def test_the_final_event_leaves_usage_out_when_the_database_cannot_give_it(
+    client: TestClient,
+    superuser_token_headers: dict[str, str],
+    fake_provider: FakeProviderState,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def database_down(*_args: object) -> None:
+        raise OperationalError("SELECT", {}, Exception("connection refused"))
+
+    monkeypatch.setattr(usage, "this_month", database_down)
+    fake_provider.scripts.append(Script(match="Hello", chunks=["Hi"]))
+
+    response = client.post(
+        CHAT_URL, headers=superuser_token_headers, json={"messages": [owner("Hello")]}
+    )
+
+    assert parse_sse(response.text) == [("delta", {"text": "Hi"}), ("done", {})]

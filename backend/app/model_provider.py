@@ -26,8 +26,9 @@ class _Choice(BaseModel):
 
 
 class _Usage(BaseModel):
-    prompt_tokens: int
-    completion_tokens: int
+    # Optional, so a malformed usage report never fails the reply's text.
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
     total_tokens: int | None = None
 
 
@@ -81,7 +82,8 @@ class Reply:
             *({"role": _ROLES[m.author], "content": m.content} for m in messages),
         ]
         self.model = settings.LLM_CHAT_MODEL or ""
-        # A request went out to the provider (it may still have failed).
+        # A request went out to the provider (it may still have failed). False
+        # again if no connection could be made, so the provider never saw it.
         self.sent = False
         # The provider took the request, so it counts its input tokens.
         self._accepted = False
@@ -135,11 +137,17 @@ class Reply:
                             break
                         chunk = _Chunk.model_validate_json(data)
                         if chunk.usage:
-                            self._reported = _usage(chunk.usage)
+                            self._reported = _usage(chunk.usage) or self._reported
                         for choice in chunk.choices:
                             if choice.delta.content:
                                 self._received.append(choice.delta.content)
                                 yield choice.delta.content
+        except (httpx.ConnectError, httpx.ConnectTimeout) as error:
+            # The request never reached the provider.
+            self.sent = False
+            raise ProviderError(
+                "provider request failed", type(error).__name__
+            ) from None
         except httpx.HTTPStatusError as error:
             raise ProviderError(
                 f"provider answered {error.response.status_code}",
@@ -157,7 +165,10 @@ class Reply:
             ) from None
 
 
-def _usage(reported: _Usage) -> Usage:
+def _usage(reported: _Usage) -> Usage | None:
+    """The reported usage, or None if it lacks a count (then it is estimated)."""
+    if reported.prompt_tokens is None or reported.completion_tokens is None:
+        return None
     # Gemini leaves thinking tokens out of completion_tokens but bills them as
     # output; they show only in total_tokens.
     output = reported.completion_tokens
