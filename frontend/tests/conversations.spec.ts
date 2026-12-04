@@ -12,6 +12,9 @@ async function send(page: Page, text: string) {
   await expect(page.getByTestId("assistant-message").last()).toHaveText(
     `You said: ${text}`,
   )
+  // The reply ends after its text: the server records usage before its final
+  // event, and until then Enter sends nothing. Send comes back once it ends.
+  await expect(page.getByRole("button", { name: "Send" })).toBeVisible()
 }
 
 test("Conversations and their Messages survive a reload", async ({ page }) => {
