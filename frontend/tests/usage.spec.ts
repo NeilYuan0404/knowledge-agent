@@ -48,18 +48,40 @@ test("The chat screen shows tokens used this month, updated after each reply", a
   )
 })
 
-// Checks the label shows. Earlier estimates this month may already show it, so
-// whether a reply's estimate is flagged is tested in the backend API tests.
-test("Estimated usage is labelled approximate", async ({ page, request }) => {
-  const id = marker()
-  await scriptReply(request, { match: id, usage: null })
-  await page.goto("/")
-  await tokensShown(page)
-
-  await send(page, `Hello ${id}`)
-  await expect(page.getByTestId("assistant-message")).toHaveText(
-    "Scripted reply.",
+/** Serves 1,234 tokens used this month, approximate or not, whatever the database holds. */
+async function stubUsage(page: Page, approximate: boolean) {
+  const now = new Date()
+  await page.route("**/api/v1/usage/", (route) =>
+    route.fulfill({
+      json: {
+        tokens_used: 1_234,
+        approximate,
+        period_start: new Date(
+          Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1),
+        ).toISOString(),
+        period_end: new Date(
+          Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1),
+        ).toISOString(),
+      },
+    }),
   )
+}
 
-  await expect(page.getByTestId("usage-indicator")).toContainText("approximate")
+// Which requests make the month approximate is tested in the backend API tests.
+test("Estimated usage is labelled approximate", async ({ page }) => {
+  await stubUsage(page, true)
+  await page.goto("/")
+
+  await expect(page.getByTestId("usage-indicator")).toHaveText(
+    "≈1,234 tokens this month (approximate)",
+  )
+})
+
+test("Reported usage is not labelled approximate", async ({ page }) => {
+  await stubUsage(page, false)
+  await page.goto("/")
+
+  await expect(page.getByTestId("usage-indicator")).toHaveText(
+    "1,234 tokens this month",
+  )
 })
