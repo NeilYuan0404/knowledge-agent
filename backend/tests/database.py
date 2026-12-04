@@ -32,10 +32,17 @@ def _suite_url(suffix: str) -> str:
     )
 
 
-def _recreate(url: str, maintenance_url: str) -> None:
-    """Drop and create the database at `url`, connecting to `maintenance_url`."""
-    name = make_url(url).database
-    maintenance = create_engine(maintenance_url, isolation_level="AUTOCOMMIT")
+def _recreate(url: str) -> None:
+    """Drop and create the database at `url`.
+
+    Connects to the server's built-in `postgres` database, so this works
+    whether or not the dev database exists.
+    """
+    target = make_url(url)
+    name = target.database
+    maintenance = create_engine(
+        target.set(database="postgres"), isolation_level="AUTOCOMMIT"
+    )
     with maintenance.connect() as connection:
         connection.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
         connection.execute(text(f'CREATE DATABASE "{name}"'))
@@ -65,7 +72,7 @@ def use_test_database(suffix: str) -> str:
     if "app.core.db" in sys.modules:
         raise RuntimeError("app.core.db was imported before the test database was set")
     url = _suite_url(suffix)
-    _recreate(url, maintenance_url=str(settings.DATABASE_URL))
+    _recreate(url)
     _migrate(url)
     settings.DATABASE_URL = PostgresDsn(url)
 
