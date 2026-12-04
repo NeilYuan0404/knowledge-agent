@@ -1,11 +1,11 @@
 /** The login session, as far as pages outside the login form need it. */
 
 /**
- * Whether an HTTP status means the session has ended: 401 without a token,
- * 403 from this backend for an expired or invalid one.
+ * Whether an HTTP status means the session has ended: 401, for a missing,
+ * expired or invalid token. A 403 refuses a signed-in owner, so it does not.
  */
 export function isSessionExpired(status: number | undefined): boolean {
-  return status === 401 || status === 403
+  return status === 401
 }
 
 /**

@@ -164,6 +164,26 @@ test("When the session expires, the owner signs in again and finds their draft",
   expect(await receivedRequests(request, `After expiry ${id}`)).toHaveLength(0)
 })
 
+test("A refusal for lack of permission keeps the owner signed in", async ({
+  page,
+}) => {
+  const id = marker()
+  await page.route("**/api/v1/chat/", (route) =>
+    route.fulfill({ status: 403, json: { detail: "Not enough privileges" } }),
+  )
+  await page.goto("/")
+
+  await send(page, `Forbidden ${id}`)
+
+  await expect(page.getByRole("alert")).toContainText(
+    "Could not get a reply from the server.",
+  )
+  expect(new URL(page.url()).pathname).not.toBe("/login")
+  expect(
+    await page.evaluate(() => localStorage.getItem("access_token")),
+  ).toBeTruthy()
+})
+
 test("A draft in a new Conversation survives signing in again", async ({
   page,
 }) => {
