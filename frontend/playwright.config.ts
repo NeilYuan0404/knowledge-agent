@@ -99,6 +99,7 @@ export default defineConfig({
   ],
 
   /* Without PLAYWRIGHT_BASE_URL, start the fake provider and a test backend. */
+  // With it (CI, or local compose), tests run against that backend's database.
   webServer: process.env.PLAYWRIGHT_BASE_URL
     ? undefined
     : [
@@ -109,7 +110,8 @@ export default defineConfig({
           reuseExistingServer: false,
         },
         {
-          command: `bun run build && cd ../backend && uv run fastapi run --port ${testBackendPort}`,
+          // On its own fresh database (<db>_e2e), never the dev one.
+          command: `bun run build && cd ../backend && uv run python -m tests.database e2e -- fastapi run --port ${testBackendPort}`,
           // Checked from Node, which doesn't know app.test.
           url: `http://localhost:${testBackendPort}/api/v1/utils/health-check/`,
           reuseExistingServer: false,
