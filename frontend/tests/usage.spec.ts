@@ -48,6 +48,8 @@ test("The chat screen shows tokens used this month, updated after each reply", a
   )
 })
 
+// Checks the label shows. Earlier estimates this month may already show it, so
+// whether a reply's estimate is flagged is tested in the backend API tests.
 test("Estimated usage is labelled approximate", async ({ page, request }) => {
   const id = marker()
   await scriptReply(request, { match: id, usage: null })

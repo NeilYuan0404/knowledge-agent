@@ -90,7 +90,7 @@ class ChatRequest(SQLModel):
 
 
 # Usage: one row per model request. Metadata only (ADR 0002): no Message content.
-Outcome = Literal["completed", "stopped", "provider_error", "refused"]
+Outcome = Literal["completed", "stopped", "provider_error"]
 
 
 class ModelRequest(SQLModel, table=True):

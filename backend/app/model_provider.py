@@ -69,7 +69,8 @@ def estimate_tokens(text: str) -> int:
 class Reply:
     """The assistant's reply to a Conversation, streamed from the provider.
 
-    Iterate `text()` once to stream it. `usage` is what the request has used so
+    `model` is the configured chat model it asks for. Iterate `text()` once to
+    stream it. `usage` is what the request has used so
     far, readable at any point, including after a failure or after the caller
     stopped reading.
     """
@@ -79,6 +80,9 @@ class Reply:
             {"role": "system", "content": system_prompt},
             *({"role": _ROLES[m.author], "content": m.content} for m in messages),
         ]
+        self.model = settings.LLM_CHAT_MODEL or ""
+        # A request went out to the provider (it may still have failed).
+        self.sent = False
         # The provider took the request, so it counts its input tokens.
         self._accepted = False
         self._reported: Usage | None = None
@@ -100,14 +104,12 @@ class Reply:
 
     async def text(self) -> AsyncIterator[str]:
         """Stream the reply as text deltas. Raises `ProviderError`."""
-        if not (
-            settings.LLM_BASE_URL and settings.LLM_API_KEY and settings.LLM_CHAT_MODEL
-        ):
+        if not (settings.LLM_BASE_URL and settings.LLM_API_KEY and self.model):
             raise ProviderError("model provider is not configured", "NotConfigured")
 
         url = str(settings.LLM_BASE_URL).rstrip("/") + "/chat/completions"
         payload = {
-            "model": settings.LLM_CHAT_MODEL,
+            "model": self.model,
             "stream": True,
             # Without this, OpenAI-compatible providers report no usage.
             "stream_options": {"include_usage": True},
@@ -115,6 +117,7 @@ class Reply:
         }
         headers = {"Authorization": f"Bearer {settings.LLM_API_KEY}"}
 
+        self.sent = True
         try:
             async with httpx.AsyncClient(
                 timeout=settings.LLM_TIMEOUT_SECONDS

@@ -1,5 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session, delete
 
@@ -22,6 +23,12 @@ def model_request(
     )
 
 
+@pytest.fixture(autouse=True)
+def no_model_requests(db: Session) -> None:
+    db.execute(delete(ModelRequest))
+    db.commit()
+
+
 def test_usage_requires_login(client: TestClient) -> None:
     assert client.get(USAGE_URL).status_code == 401
 
@@ -31,7 +38,6 @@ def test_usage_totals_this_months_tokens_excluding_earlier_months(
 ) -> None:
     now = datetime.now(UTC)
     month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    db.execute(delete(ModelRequest))
     db.add(model_request(month_start, 100, 20, estimated=False))
     db.add(model_request(now, 300, 45, estimated=False))
     # The last second of the previous month, and an estimate there.
@@ -51,7 +57,6 @@ def test_usage_totals_this_months_tokens_excluding_earlier_months(
 def test_usage_is_approximate_when_any_figure_this_month_is_estimated(
     client: TestClient, superuser_token_headers: dict[str, str], db: Session
 ) -> None:
-    db.execute(delete(ModelRequest))
     db.add(model_request(datetime.now(UTC), 100, 20, estimated=False))
     db.add(model_request(datetime.now(UTC), 50, 10, estimated=True))
     db.commit()
@@ -63,11 +68,8 @@ def test_usage_is_approximate_when_any_figure_this_month_is_estimated(
 
 
 def test_usage_with_no_requests_this_month_is_zero(
-    client: TestClient, superuser_token_headers: dict[str, str], db: Session
+    client: TestClient, superuser_token_headers: dict[str, str]
 ) -> None:
-    db.execute(delete(ModelRequest))
-    db.commit()
-
     usage = client.get(USAGE_URL, headers=superuser_token_headers).json()
 
     assert (usage["tokens_used"], usage["approximate"]) == (0, False)

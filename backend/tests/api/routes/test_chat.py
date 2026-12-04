@@ -456,7 +456,8 @@ def test_the_final_event_carries_this_months_usage_including_the_reply(
     fake_provider.scripts.append(
         Script(match="Hello", usage=Usage(prompt_tokens=120, completion_tokens=34))
     )
-    fake_provider.scripts.append(Script(match="Fail", fail_status=500))
+    # Fails after the provider took the request, so it used (estimated) tokens.
+    fake_provider.scripts.append(Script(match="Fail", raw_data=["{not json"]))
 
     first = client.post(
         CHAT_URL, headers=superuser_token_headers, json={"messages": [owner("Hello")]}
@@ -471,7 +472,8 @@ def test_the_final_event_carries_this_months_usage_including_the_reply(
     assert done[1]["usage"]["approximate"] is False
     error = parse_sse(second.text)[-1]
     assert error[0] == "error"
-    assert error[1]["usage"]["tokens_used"] == 154
+    assert error[1]["usage"]["tokens_used"] > 154
+    assert error[1]["usage"]["approximate"] is True
 
 
 DB_SECRET = "db-private-question-9c2e"
@@ -498,3 +500,20 @@ def test_no_message_content_is_stored_anywhere_in_the_database(
     for table in tables:
         rows = db.execute(text(f'SELECT row_to_json(t)::text FROM "{table}" t'))
         assert all(DB_SECRET not in row for row in rows.scalars()), table
+
+
+def test_nothing_is_recorded_when_no_provider_is_configured(
+    client: TestClient,
+    superuser_token_headers: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+    model_requests: Callable[[], list[ModelRequest]],
+) -> None:
+    monkeypatch.setattr(settings, "LLM_BASE_URL", None)
+    response = client.post(
+        CHAT_URL, headers=superuser_token_headers, json={"messages": [owner("Hello")]}
+    )
+
+    assert without_usage(parse_sse(response.text)) == [
+        ("error", {"kind": "provider_error"})
+    ]
+    assert model_requests() == []

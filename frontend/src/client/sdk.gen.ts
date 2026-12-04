@@ -26,8 +26,8 @@ export class ChatService {
      *
      * Events: `delta` ({text}) for each piece of the reply, then either `done`
      * ({usage}) or `error` ({kind, usage}), where `usage` is this month's usage
-     * with the reply's included. The reply's usage is recorded even if the
-     * browser disconnects first.
+     * with the reply's included. A request that reached the provider is recorded,
+     * even if the browser disconnects first.
      */
     public static chat<ThrowOnError extends boolean = true>(options: Options<chatChatData, ThrowOnError, unknown>) {
         return (options.client ?? client).sse.post<chatChatResponses, chatChatErrors, ThrowOnError>({

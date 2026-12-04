@@ -35,12 +35,11 @@ async def chat(
 
     Events: `delta` ({text}) for each piece of the reply, then either `done`
     ({usage}) or `error` ({kind, usage}), where `usage` is this month's usage
-    with the reply's included. The reply's usage is recorded even if the
-    browser disconnects first.
+    with the reply's included. A request that reached the provider is recorded,
+    even if the browser disconnects first.
     """
     started = time.monotonic()
     reply = model_provider.Reply(SYSTEM_PROMPT, conversation.messages)
-    model = settings.LLM_CHAT_MODEL or ""
     # Stays "stopped" if the browser disconnects before the reply ends.
     outcome: Outcome = "stopped"
     error_class: str | None = None
@@ -49,7 +48,8 @@ async def chat(
     def record() -> dict[str, Any]:
         nonlocal recorded
         recorded = True
-        usage.record(model, reply.usage, outcome)
+        if reply.sent:
+            usage.record(reply.model, reply.usage, outcome)
         return usage.this_month().model_dump(mode="json")
 
     try:
@@ -64,8 +64,8 @@ async def chat(
         outcome = "completed"
         yield ServerSentEvent(event="done", data={"usage": record()})
     finally:
-        if not recorded:
-            usage.record(model, reply.usage, outcome)
+        if not recorded and reply.sent:
+            usage.record(reply.model, reply.usage, outcome)
         logger.info(
             "chat request %s",
             outcome,
