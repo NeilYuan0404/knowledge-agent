@@ -1,5 +1,5 @@
 import { expect, test as setup } from "@playwright/test"
-import { firstSuperuser, firstSuperuserPassword } from "./config.ts"
+import { apiUrl, firstSuperuser, firstSuperuserPassword } from "./config.ts"
 import { receivedRequests } from "./fakeProvider.ts"
 
 /**
@@ -8,13 +8,13 @@ import { receivedRequests } from "./fakeProvider.ts"
  * LLM_BASE_URL in .env), so no test calls a real, paid API.
  */
 setup("backend uses the fake model provider", async ({ request }) => {
-  const login = await request.post("/api/v1/login/access-token", {
+  const login = await request.post(`${apiUrl}/api/v1/login/access-token`, {
     form: { username: firstSuperuser, password: firstSuperuserPassword },
   })
   const { access_token } = await login.json()
   const probe = `fake-provider-probe-${Date.now()}`
 
-  await request.post("/api/v1/chat/", {
+  await request.post(`${apiUrl}/api/v1/chat/`, {
     headers: { Authorization: `Bearer ${access_token}` },
     data: { messages: [{ author: "owner", content: probe }] },
   })
