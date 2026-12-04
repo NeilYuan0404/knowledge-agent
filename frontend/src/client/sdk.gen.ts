@@ -2,7 +2,7 @@
 
 import { type Client, type Options as Options2, type TDataShape, urlSearchParamsBodySerializer } from './client';
 import { client } from './client.gen';
-import type { chatChatData, chatChatErrors, chatChatResponses, loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginTestTokenData, loginTestTokenResponses, usersReadUserMeData, usersReadUserMeResponses, usersUpdatePasswordMeData, usersUpdatePasswordMeErrors, usersUpdatePasswordMeResponses, usersUpdateUserMeData, usersUpdateUserMeErrors, usersUpdateUserMeResponses, utilsHealthCheckData, utilsHealthCheckResponses } from './types.gen';
+import type { chatChatData, chatChatErrors, chatChatResponses, loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginTestTokenData, loginTestTokenResponses, usageReadUsageData, usageReadUsageResponses, usersReadUserMeData, usersReadUserMeResponses, usersUpdatePasswordMeData, usersUpdatePasswordMeErrors, usersUpdatePasswordMeResponses, usersUpdateUserMeData, usersUpdateUserMeErrors, usersUpdateUserMeResponses, utilsHealthCheckData, utilsHealthCheckResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -25,7 +25,9 @@ export class ChatService {
      * Stream the assistant's reply to a Conversation as server-sent events.
      *
      * Events: `delta` ({text}) for each piece of the reply, then either `done`
-     * or `error` ({kind}).
+     * ({usage}) or `error` ({kind, usage}), where `usage` is this month's usage
+     * with the reply's included. The reply's usage is recorded even if the
+     * browser disconnects first.
      */
     public static chat<ThrowOnError extends boolean = true>(options: Options<chatChatData, ThrowOnError, unknown>) {
         return (options.client ?? client).sse.post<chatChatResponses, chatChatErrors, ThrowOnError>({
@@ -70,6 +72,22 @@ export class LoginService {
             responseType: 'json',
             security: [{ scheme: 'bearer', type: 'http' }],
             url: '/api/v1/login/test-token',
+            ...options
+        });
+    }
+}
+
+export class UsageService {
+    /**
+     * Read Usage
+     *
+     * Tokens used in the current calendar month (UTC).
+     */
+    public static readUsage<ThrowOnError extends boolean = true>(options?: Options<usageReadUsageData, ThrowOnError>) {
+        return (options?.client ?? client).get<usageReadUsageResponses, unknown, ThrowOnError>({
+            responseType: 'json',
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/api/v1/usage/',
             ...options
         });
     }

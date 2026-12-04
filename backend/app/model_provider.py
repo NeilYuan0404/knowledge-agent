@@ -5,6 +5,7 @@ chat-completions protocol. Which provider it is (Gemini in development) is
 decided by configuration alone.
 """
 
+import math
 from collections.abc import AsyncIterator, Sequence
 
 import httpx
@@ -24,10 +25,26 @@ class _Choice(BaseModel):
     delta: _Delta = _Delta()
 
 
+class _Usage(BaseModel):
+    prompt_tokens: int
+    completion_tokens: int
+    total_tokens: int | None = None
+
+
 class _Chunk(BaseModel):
     """One streamed chat-completions chunk: only the fields this module reads."""
 
     choices: list[_Choice] = []
+    usage: _Usage | None = None
+
+
+class Usage(BaseModel):
+    """The tokens a model request used, as the provider reported or estimated."""
+
+    input_tokens: int
+    output_tokens: int
+    # The provider reported no usage, so these figures are estimates.
+    estimated: bool
 
 
 class ProviderError(Exception):
@@ -42,46 +59,107 @@ class ProviderError(Exception):
         self.error_class = error_class
 
 
-async def stream_reply(
-    system_prompt: str, messages: Sequence[Message]
-) -> AsyncIterator[str]:
-    """Stream the assistant's reply to a Conversation, as text deltas."""
-    if not (settings.LLM_BASE_URL and settings.LLM_API_KEY and settings.LLM_CHAT_MODEL):
-        raise ProviderError("model provider is not configured", "NotConfigured")
+def estimate_tokens(text: str) -> int:
+    """A rough token count: about 4 characters per token for ASCII, such as
+    English, and one per other character, such as Chinese."""
+    ascii_chars = sum(char.isascii() for char in text)
+    return math.ceil(ascii_chars / 4) + len(text) - ascii_chars
 
-    url = str(settings.LLM_BASE_URL).rstrip("/") + "/chat/completions"
-    payload = {
-        "model": settings.LLM_CHAT_MODEL,
-        "stream": True,
-        "messages": [
+
+class Reply:
+    """The assistant's reply to a Conversation, streamed from the provider.
+
+    Iterate `text()` once to stream it. `usage` is what the request has used so
+    far, readable at any point, including after a failure or after the caller
+    stopped reading.
+    """
+
+    def __init__(self, system_prompt: str, messages: Sequence[Message]) -> None:
+        self._messages = [
             {"role": "system", "content": system_prompt},
             *({"role": _ROLES[m.author], "content": m.content} for m in messages),
-        ],
-    }
-    headers = {"Authorization": f"Bearer {settings.LLM_API_KEY}"}
+        ]
+        # The provider took the request, so it counts its input tokens.
+        self._accepted = False
+        self._reported: Usage | None = None
+        self._received: list[str] = []
 
-    try:
-        async with httpx.AsyncClient(timeout=settings.LLM_TIMEOUT_SECONDS) as client:
-            async with client.stream(
-                "POST", url, json=payload, headers=headers
-            ) as response:
-                response.raise_for_status()
-                async for line in response.aiter_lines():
-                    if not line.startswith("data:"):
-                        continue
-                    data = line.removeprefix("data:").strip()
-                    if data == "[DONE]":
-                        break
-                    for choice in _Chunk.model_validate_json(data).choices:
-                        if choice.delta.content:
-                            yield choice.delta.content
-    except httpx.HTTPStatusError as error:
-        raise ProviderError(
-            f"provider answered {error.response.status_code}", type(error).__name__
-        ) from None
-    except httpx.HTTPError as error:
-        raise ProviderError("provider request failed", type(error).__name__) from None
-    except ValueError as error:
-        # Not JSON, or not a chunk's shape (pydantic's ValidationError is a
-        # ValueError): say so without echoing the provider's data.
-        raise ProviderError("malformed provider stream", type(error).__name__) from None
+    @property
+    def usage(self) -> Usage:
+        """The provider's own figures if it reported them; otherwise an
+        estimate once the provider took the request, and none before."""
+        if self._reported:
+            return self._reported
+        if not self._accepted:
+            return Usage(input_tokens=0, output_tokens=0, estimated=False)
+        return Usage(
+            input_tokens=sum(estimate_tokens(m["content"]) for m in self._messages),
+            output_tokens=estimate_tokens("".join(self._received)),
+            estimated=True,
+        )
+
+    async def text(self) -> AsyncIterator[str]:
+        """Stream the reply as text deltas. Raises `ProviderError`."""
+        if not (
+            settings.LLM_BASE_URL and settings.LLM_API_KEY and settings.LLM_CHAT_MODEL
+        ):
+            raise ProviderError("model provider is not configured", "NotConfigured")
+
+        url = str(settings.LLM_BASE_URL).rstrip("/") + "/chat/completions"
+        payload = {
+            "model": settings.LLM_CHAT_MODEL,
+            "stream": True,
+            # Without this, OpenAI-compatible providers report no usage.
+            "stream_options": {"include_usage": True},
+            "messages": self._messages,
+        }
+        headers = {"Authorization": f"Bearer {settings.LLM_API_KEY}"}
+
+        try:
+            async with httpx.AsyncClient(
+                timeout=settings.LLM_TIMEOUT_SECONDS
+            ) as client:
+                async with client.stream(
+                    "POST", url, json=payload, headers=headers
+                ) as response:
+                    response.raise_for_status()
+                    self._accepted = True
+                    async for line in response.aiter_lines():
+                        if not line.startswith("data:"):
+                            continue
+                        data = line.removeprefix("data:").strip()
+                        if data == "[DONE]":
+                            break
+                        chunk = _Chunk.model_validate_json(data)
+                        if chunk.usage:
+                            self._reported = _usage(chunk.usage)
+                        for choice in chunk.choices:
+                            if choice.delta.content:
+                                self._received.append(choice.delta.content)
+                                yield choice.delta.content
+        except httpx.HTTPStatusError as error:
+            raise ProviderError(
+                f"provider answered {error.response.status_code}",
+                type(error).__name__,
+            ) from None
+        except httpx.HTTPError as error:
+            raise ProviderError(
+                "provider request failed", type(error).__name__
+            ) from None
+        except ValueError as error:
+            # Not JSON, or not a chunk's shape (pydantic's ValidationError is a
+            # ValueError): say so without echoing the provider's data.
+            raise ProviderError(
+                "malformed provider stream", type(error).__name__
+            ) from None
+
+
+def _usage(reported: _Usage) -> Usage:
+    # Gemini leaves thinking tokens out of completion_tokens but bills them as
+    # output; they show only in total_tokens.
+    output = reported.completion_tokens
+    if reported.total_tokens is not None:
+        output = max(output, reported.total_tokens - reported.prompt_tokens)
+    return Usage(
+        input_tokens=reported.prompt_tokens, output_tokens=output, estimated=False
+    )

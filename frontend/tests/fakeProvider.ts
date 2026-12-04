@@ -15,6 +15,8 @@ type Script = {
   fail_status?: number
   /** Fail only the first this many matching requests. */
   fail_times?: number
+  /** The token usage reported at the end; null to report none. */
+  usage?: { prompt_tokens: number; completion_tokens: number } | null
 }
 
 export async function scriptReply(request: APIRequestContext, script: Script) {

@@ -16,6 +16,7 @@ def test_private_api_surface(client: TestClient) -> None:
         f"{prefix}/chat/",
         f"{prefix}/login/access-token",
         f"{prefix}/login/test-token",
+        f"{prefix}/usage/",
         f"{prefix}/users/me",
         f"{prefix}/users/me/password",
         f"{prefix}/utils/health-check/",

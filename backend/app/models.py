@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from typing import Literal
 
 from pydantic import EmailStr, field_validator
+from sqlalchemy import DateTime
 from sqlmodel import Field, SQLModel
 
 
@@ -86,3 +87,34 @@ class ChatRequest(SQLModel):
         if not messages or messages[-1].author != "owner":
             raise ValueError("A Conversation must end with a Message from the owner")
         return messages
+
+
+# Usage: one row per model request. Metadata only (ADR 0002): no Message content.
+Outcome = Literal["completed", "stopped", "provider_error", "refused"]
+
+
+class ModelRequest(SQLModel, table=True):
+    __tablename__ = "model_request"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    created_at: datetime = Field(
+        default_factory=get_datetime_utc,
+        sa_type=DateTime(timezone=True),
+        index=True,
+    )
+    model: str = Field(max_length=255)
+    input_tokens: int
+    output_tokens: int
+    # The provider reported no usage, so the server estimated it.
+    estimated: bool
+    outcome: str = Field(max_length=32)
+
+
+class UsagePublic(SQLModel):
+    """Token usage in the current calendar month (UTC)."""
+
+    period_start: datetime
+    period_end: datetime
+    tokens_used: int
+    # Some of the figures are the server's estimates, not the provider's.
+    approximate: bool
