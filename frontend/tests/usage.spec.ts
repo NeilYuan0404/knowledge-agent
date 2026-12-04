@@ -48,7 +48,7 @@ test("The chat screen shows tokens used this month, updated after each reply", a
   )
 })
 
-/** Serves this month's usage as given, whatever the database holds. */
+/** Serves 1,234 tokens used this month, approximate or not, whatever the database holds. */
 async function stubUsage(page: Page, approximate: boolean) {
   const now = new Date()
   await page.route("**/api/v1/usage/", (route) =>

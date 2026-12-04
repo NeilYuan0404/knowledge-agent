@@ -13,10 +13,10 @@ which resets `<db>_e2e`, then runs the command with DATABASE_URL pointing at it.
 """
 
 import os
+import subprocess
 import sys
 
-from alembic import command
-from alembic.config import Config
+from pydantic import PostgresDsn
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 
@@ -32,29 +32,28 @@ def _suite_url(suffix: str) -> str:
     )
 
 
-def _recreate(url: str) -> None:
-    """Drop and create the database at `url`, connecting through the dev one."""
+def _recreate(url: str, maintenance_url: str) -> None:
+    """Drop and create the database at `url`, connecting to `maintenance_url`."""
     name = make_url(url).database
-    maintenance = create_engine(
-        str(settings.DATABASE_URL), isolation_level="AUTOCOMMIT"
-    )
+    maintenance = create_engine(maintenance_url, isolation_level="AUTOCOMMIT")
     with maintenance.connect() as connection:
         connection.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
         connection.execute(text(f'CREATE DATABASE "{name}"'))
     maintenance.dispose()
 
 
-def _migrate_and_seed() -> None:
-    """Migrate and seed the database settings.DATABASE_URL now names."""
-    from sqlmodel import Session
+def _migrate(url: str) -> None:
+    """Apply the migrations to `url`.
 
-    from app.core.db import engine, init_db
-
-    config = Config(os.path.join(BACKEND_DIR, "alembic.ini"))
-    config.set_main_option("script_location", os.path.join(BACKEND_DIR, "app/alembic"))
-    command.upgrade(config, "head")
-    with Session(engine) as session:
-        init_db(session)
+    In a subprocess: alembic's env.py configures logging from alembic.ini,
+    which would disable the loggers already created in this process.
+    """
+    subprocess.run(
+        [sys.executable, "-m", "alembic", "upgrade", "head"],
+        cwd=BACKEND_DIR,
+        env={**os.environ, "DATABASE_URL": url},
+        check=True,
+    )
 
 
 def use_test_database(suffix: str) -> str:
@@ -66,9 +65,16 @@ def use_test_database(suffix: str) -> str:
     if "app.core.db" in sys.modules:
         raise RuntimeError("app.core.db was imported before the test database was set")
     url = _suite_url(suffix)
-    _recreate(url)
-    settings.DATABASE_URL = url  # type: ignore[assignment]
-    _migrate_and_seed()
+    _recreate(url, maintenance_url=str(settings.DATABASE_URL))
+    _migrate(url)
+    settings.DATABASE_URL = PostgresDsn(url)
+
+    from sqlmodel import Session
+
+    from app.core.db import engine, init_db
+
+    with Session(engine) as session:
+        init_db(session)
     return url
 
 
