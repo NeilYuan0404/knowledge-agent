@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react"
 
+import type { UsagePublic } from "@/client"
 import { type ChatMessage, type ChatStreamEvent, openReply } from "./chatStream"
 import type {
   ConversationStore,
@@ -16,6 +17,7 @@ import {
   watchOtherTabs,
 } from "./replyPresence"
 import { isSessionExpired, signInAgain } from "./session"
+import { refreshUsage, showUsage } from "./usage"
 
 /**
  * Sends owner Messages and streams the assistant's replies into the
@@ -246,6 +248,11 @@ async function finish(target: ReplyTarget, { cancel, events }: ReplyStream) {
     unsubscribe()
   }
 
+  // A reply stopped or cut off has no final event to bring usage with it. The
+  // server may record a stopped reply's usage just after this fetch, in which
+  // case the indicator catches up with the next reply.
+  if (ending.usage) showUsage(ending.usage)
+  else refreshUsage()
   if (cancel.signal.reason !== DELETED) {
     store.updateMessage(conversationId, replyId, {
       status: ending.status,
@@ -255,9 +262,13 @@ async function finish(target: ReplyTarget, { cancel, events }: ReplyStream) {
   endHere(conversationId, cancel)
 }
 
-type Ending =
+type Ending = (
   | { status: "complete" | "stopped" }
   | { status: "error"; error: ReplyError }
+) & {
+  /** This month's usage, from the reply's final event. */
+  usage?: UsagePublic
+}
 
 async function read(
   { store, conversationId, replyId }: ReplyTarget,
@@ -268,13 +279,15 @@ async function read(
     if (event.type === "delta") {
       text += event.text
       store.updateMessage(conversationId, replyId, { content: text })
-    } else if (event.type === "done") {
-      return { status: "complete" }
-    } else {
-      return {
-        status: "error",
-        error: event.kind === "provider_error" ? "provider" : "connection",
-      }
+      continue
+    }
+    if (event.type === "done") {
+      return { status: "complete", usage: event.usage }
+    }
+    return {
+      status: "error",
+      error: event.kind === "provider_error" ? "provider" : "connection",
+      usage: event.usage,
     }
   }
   // The connection closed before the server said the reply was over.
