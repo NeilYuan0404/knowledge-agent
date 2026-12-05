@@ -1,5 +1,8 @@
 # The Library stores URLs and a rebuildable index, not copies of Articles
 
+Status: historical article-retrieval product only. Research OS follows
+[ADR-0003](0003-hosted-research-workspace.md); this record does not constrain its design.
+
 Articles stay on the platforms where they were published, including the owner's own CSDN articles. The Library records each Article's URL and Origin, and keeps only a derived Passage index (Passages and embeddings) built by fetching the Article once. The index can be thrown away and rebuilt from the URLs, so it is never treated as an archive. When an Article's link dies, its Passages disappear on the next rebuild, and Citations already in Conversations keep their own quoted text.
 
 ## Considered Options

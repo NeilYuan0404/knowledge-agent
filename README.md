@@ -1,8 +1,12 @@
-# Knowledge Agent
+# Research OS (Knowledge Agent repository)
 
-A private, personal knowledge platform built with FastAPI, PostgreSQL, and React.
+The repository is transitioning to a hosted research workspace for medical researchers.
+See [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) and the confirmed
+[product definition](docs/research-os-product-definition.md) for the current direction.
+Research OS features are planned, not implemented; the sections below describe the
+existing foundation and historical article-retrieval scope.
 
-Its first goal is to find technical details buried in about 40 Chinese project
+The historical article-retrieval goal was to find technical details in about 40 Chinese project
 articles, and to show the evidence and context behind each result. For example, it
 should answer "我在哪用过 RDMA？" with cited passages. If no article covers a topic,
 it should say so instead of making up an answer. See

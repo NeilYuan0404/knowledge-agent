@@ -1,8 +1,61 @@
-# Knowledge Agent
+# Research OS
 
-A private agent that answers questions from technical articles on the web, citing them, and keeping the author's own experience distinct from what others have written.
+A research workspace where medical researchers use evidence, decisions, and saved
+outputs to continue work across conversations and advance their projects.
 
 ## Language
+
+**Researcher**:
+A person conducting medical research who owns one or more **Projects**.
+_Avoid_: Owner (as a product persona), sole user
+
+**Project**:
+An independent research effort with its own objectives, materials, **Conversations**,
+**Decisions**, open questions, and **Outputs**.
+_Avoid_: Study template, chat
+
+**Conversation**:
+A sequence of user and assistant messages within one **Project**.
+_Avoid_: Project, session
+
+**Material**:
+A document, code file, data dictionary, or aggregate result supplied for a **Project**.
+_Avoid_: Patient dataset, memory
+
+**Source**:
+An identifiable origin supporting a claim or **Decision**, such as a passage in a
+**Material**, a literature record, or an explicitly recorded researcher statement.
+_Avoid_: Proof, verified truth
+
+**Citation**:
+A traceable reference from a claim or **Output** to its supporting **Source**.
+_Avoid_: Evidence of scientific validity
+
+**Project Memory**:
+The retained understanding of a **Project**, distinguishing confirmed information,
+suggestions, open questions, and superseded **Decisions**, with their origins.
+_Avoid_: Chat summary, knowledge base
+
+**Decision**:
+A research choice explicitly confirmed by the **Researcher**, with its rationale
+and supporting **Sources**, which may later be superseded.
+_Avoid_: Suggestion, discussion
+
+**Output**:
+An identifiable product of research work, such as a protocol draft, analysis plan,
+R script, or aggregate result, with its revisions and review status.
+_Avoid_: Message, completed task
+
+**Accepted Output**:
+A specific revision of an **Output** explicitly reviewed and accepted by the
+**Researcher**; acceptance does not establish scientific truth.
+_Avoid_: Generated output, verified finding
+
+## Historical article-retrieval vocabulary
+
+The terms below describe the preceding article-retrieval product only. They do not
+add Research OS requirements. Where names overlap, the definitions above govern
+Research OS; historical definitions retain their original context.
 
 ### Articles
 
