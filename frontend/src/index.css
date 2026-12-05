@@ -3,6 +3,48 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@layer components {
+  .chat-markdown {
+    @apply space-y-3;
+  }
+
+  .chat-markdown :is(h1, h2, h3, h4, h5, h6) {
+    @apply font-semibold;
+  }
+
+  .chat-markdown h1 {
+    @apply text-xl;
+  }
+
+  .chat-markdown h2 {
+    @apply text-lg;
+  }
+
+  .chat-markdown :is(ul, ol) {
+    @apply ps-6;
+  }
+
+  .chat-markdown ul {
+    @apply list-disc;
+  }
+
+  .chat-markdown ol {
+    @apply list-decimal;
+  }
+
+  .chat-markdown blockquote {
+    @apply border-s-2 border-border ps-3;
+  }
+
+  .chat-markdown a[href] {
+    @apply underline;
+  }
+
+  .chat-markdown pre {
+    @apply overflow-x-auto whitespace-pre rounded-md bg-background p-3 text-sm;
+  }
+}
+
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);

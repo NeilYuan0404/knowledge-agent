@@ -159,8 +159,8 @@ test("The owner is told Conversations live only in this browser", async ({
 }) => {
   await page.goto("/")
 
-  await expect(page.getByTestId("storage-notice")).toContainText(
-    "only in this browser",
+  await expect(page.getByTestId("storage-notice")).toHaveText(
+    "Conversations are saved only in this browser. Clearing this site's data deletes them.",
   )
   await expect(page.getByTestId("storage-warning")).toBeHidden()
 })
