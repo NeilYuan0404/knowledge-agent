@@ -45,17 +45,28 @@ a separate decision. [Render cost breakdown](https://render.com/articles/how-muc
 [Database recovery](https://render.com/docs/postgresql-backups) ·
 [File disk limits and snapshots](https://render.com/docs/disks)
 
-If an approved backup destination is unavailable, review a separate-account
-Cloudflare R2 Standard backup. As a sizing example, 14 daily 50 MiB dumps plus
-250 MiB of baseline files and up to 25 MiB of new or changed files per day total
+If institutional backup storage or compute is unavailable, review Cloudflare R2
+Standard in a separate account and a GitHub-hosted Linux runner in a dedicated
+private repository outside the live deployment account. As a sizing example,
+14 daily 50 MiB dumps plus 250 MiB of baseline files and up to 25 MiB of new or
+changed files per day total
 about 1.36 GB. That fits R2’s included 10 GB-month and costs $0/month if backups
 and restore drills also stay within the included operation counts. Beyond the
 allowance, 15 GB-month would cost $0.075/month for storage, plus any operation
 overages. R2 requires subscription checkout and exposes the operator to metered
-charges. Source transfer and backup job compute are still charged by their
-respective services where applicable. Keep the backup account, job credentials
-and decryption key independent of the live deployment. [R2 pricing](https://developers.cloudflare.com/r2/pricing/) ·
-[R2 subscription](https://developers.cloudflare.com/r2/get-started/)
+charges. Budget 10 runner minutes for each of 31 daily jobs and another 10 minutes
+for one restore rehearsal. The 320 minutes cost $0 within available included
+usage or $1.92 at the $0.006/minute Linux 2-core rate. With R2 within its included
+allowance, the combined monthly estimates are $7–$8.92 for Starter plus Neon
+and $14.55–$16.47 for Starter plus Render storage, before tax, source transfer
+overages and extra runs. Confirm institutional approval for the runner,
+account separation, network access and actual job duration in the synthetic
+rehearsal. Write encrypted backups directly to R2, keep the restore key off the
+runner, and keep backup credentials and the destination independent of the live
+deployment. [R2 pricing](https://developers.cloudflare.com/r2/pricing/) ·
+[R2 subscription](https://developers.cloudflare.com/r2/get-started/) ·
+[GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) ·
+[Runner rates](https://docs.github.com/en/billing/reference/actions-runner-pricing)
 
 ## Repository inventory
 
@@ -185,9 +196,13 @@ access and mark retained citations. Restore access only after the authorized
 Researcher requests recovery inside the window. At expiry, purge the online copies and derived
 material, retain the minimum IDs required to enforce purges and show citation
 markers, and expire backup copies on the separately disclosed schedule. Keep a
-separately recoverable journal of deletion, authorized recovery and purge events.
-Replay it over the backup before exposing restored records so a deletion made
-after the backup stays effective. Include expiry and temporary copy cleanup in
+separately recoverable journal of deletion, authorized recovery and purge events
+outside the live provider account. Require a durable journal entry before
+confirming each lifecycle change. Record a journal checkpoint with each backup,
+then verify that all events through the independent journal's last durable
+checkpoint are present and replay them before exposing restored records. Keep
+restored records isolated if the journal is unavailable or its completeness
+cannot be verified. Include expiry and temporary copy cleanup in
 the retention test. State how provider snapshots, branches and logs age out.
 Data already sent to a model or search service is subject to that provider’s
 terms and retention.
@@ -216,18 +231,22 @@ mounted volume over SSH/SFTP. Restrict and audit that operator access. Render
 disks can only be accessed by the mounted service at runtime. Store the files
 with the same encrypted backup set, then rehearse copying them into a fresh
 service’s mounted disk with new credentials. Verify unattended runner access,
-transfer headroom and its institutional cost before depending on this option.
-If an approved runner is unavailable, obtain its cost before accepting the
-estimate. [Render disk transfer and runtime limits](https://render.com/docs/disks#transferring-files)
+transfer headroom and job duration before depending on this option. The hosted
+runner estimate above assumes restricted SSH/SFTP access can be established and
+approved. [Render disk transfer and runtime limits](https://render.com/docs/disks#transferring-files)
 
 **Run and record a synthetic restore before accepting real data.** Use generated
 test users, two Projects per user, synthetic PDF/DOCX/Markdown/R files, two output
 revisions, a partial parser result, one recoverable deletion and one expired
-deletion. Record the snapshot identifier, manifests, elapsed time, newest recovered
-commit and missing records, if any. Restore solely from the encrypted backup to
-an empty isolated PostgreSQL instance and a fresh private bucket or mounted
-service disk with different credentials, simulating loss of access to the live
-account. Verify the restore
+deletion. Delete a Material after the snapshot and before simulating loss of
+access to the live account. Record the snapshot identifier, manifests, elapsed
+time, newest recovered commit and missing records, if any. Recover the encrypted
+backup and the independent journal without live account access. Restore to an
+empty isolated PostgreSQL instance and a fresh private bucket or mounted service
+disk with different credentials. Rehearse a missing or stale journal and verify
+that the restored workspace stays inaccessible. With the complete journal
+replayed, verify that the post-snapshot deletion still blocks access and new AI
+context and that retained Citations show the deletion marker. Verify the restore
 through the browser and API, including fresh login, owner and Project isolation,
 file hashes and counts, output revisions and exports, and recoverable versus
 purged objects with correct citation markers. Test application restart/redeploy,
