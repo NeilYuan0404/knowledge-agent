@@ -36,7 +36,9 @@ Paid Postgres includes three days of point-in-time recovery on Hobby. The file
 disk has daily whole-volume snapshots retained for seven days in the same region,
 limits the app to one instance and introduces deployment downtime. Keep the
 independent DB-and-file backup, since those recovery points can differ. Estimates
-are before tax and overages and assume an authorized existing backup destination.
+are before tax and overages. They assume an approved existing backup destination
+and institutional job runner, each with $0 incremental cost. Render disk
+transfer can count against the live service’s bandwidth allowance.
 AI and literature services are outside these estimates. Paid selection requires
 a separate decision. [Render cost breakdown](https://render.com/articles/how-much-does-cloud-application-hosting-cost-for-small-businesses) ·
 [Database sizing](https://render.com/docs/blueprint-spec#disksizegb) ·
@@ -179,8 +181,8 @@ restore results require separate evidence.
 
 **Seven-day recovery for a user deletion is an application rule.** At deletion,
 record a tombstone and expiry, remove the item from new AI context, bar normal
-access and mark retained citations. Restore access only after an authorized
-owner recovery inside the window. At expiry, purge the online copies and derived
+access and mark retained citations. Restore access only after the authorized
+Researcher requests recovery inside the window. At expiry, purge the online copies and derived
 material, retain the minimum IDs required to enforce purges and show citation
 markers, and expire backup copies on the separately disclosed schedule. Keep a
 separately recoverable journal of deletion, authorized recovery and purge events.
@@ -208,13 +210,24 @@ a measured restore time. The team must accept or tighten those targets before
 real uploads. [Postgres dump](https://www.postgresql.org/docs/18/app-pgdump.html) ·
 [Postgres restore](https://www.postgresql.org/docs/18/app-pgrestore.html)
 
+For the Render disk fallback, the outside runner takes the same DB snapshot and
+manifest, then copies the referenced immutable files from the running service’s
+mounted volume over SSH/SFTP. Restrict and audit that operator access. Render
+disks can only be accessed by the mounted service at runtime. Store the files
+with the same encrypted backup set, then rehearse copying them into a fresh
+service’s mounted disk with new credentials. Verify unattended runner access,
+transfer headroom and its institutional cost before depending on this option.
+If an approved runner is unavailable, obtain its cost before accepting the
+estimate. [Render disk transfer and runtime limits](https://render.com/docs/disks#transferring-files)
+
 **Run and record a synthetic restore before accepting real data.** Use generated
 test users, two Projects per user, synthetic PDF/DOCX/Markdown/R files, two output
 revisions, a partial parser result, one recoverable deletion and one expired
 deletion. Record the snapshot identifier, manifests, elapsed time, newest recovered
 commit and missing records, if any. Restore solely from the encrypted backup to
-an empty isolated PostgreSQL instance and private bucket with different
-credentials, simulating loss of access to the live account. Verify the restore
+an empty isolated PostgreSQL instance and a fresh private bucket or mounted
+service disk with different credentials, simulating loss of access to the live
+account. Verify the restore
 through the browser and API, including fresh login, owner and Project isolation,
 file hashes and counts, output revisions and exports, and recoverable versus
 purged objects with correct citation markers. Test application restart/redeploy,
@@ -230,8 +243,10 @@ Markdown, R, BibTeX and Project exports need their own acceptance checks.
   ran `pg_dump` and `pg_restore --exit-on-error` into a separate empty database.
   Both databases reported revision `6b2c9d4e8a10` and one user. All 50 existing
   backend tests passed against the source database with a fake model provider.
+  All 39 Playwright checks passed against a disposable local database, the built
+  frontend and the same fake provider.
 - **Deferred to the architecture and deployment gates.** A production-version
-  database, the browser suite, cloud cold starts and restart behavior, two-user
+  database, cloud cold starts and restart behavior, two-user
   Project isolation, volume and quota measurements, and a full records-and-files
   restore with deletion recovery. The local database check covered the current
   account schema. No cloud accounts were provisioned for this review.
