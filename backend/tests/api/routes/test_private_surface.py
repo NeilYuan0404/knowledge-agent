@@ -1,6 +1,10 @@
+import uuid
+from collections.abc import Callable
 from datetime import timedelta
 
+import httpx
 import jwt
+import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
@@ -34,20 +38,36 @@ def test_health_check(client: TestClient) -> None:
     assert response.json() is True
 
 
-def get_profile(client: TestClient, token: str) -> int:
-    response = client.get(
+def profile_response(client: TestClient, token: str) -> httpx.Response:
+    return client.get(
         f"{settings.API_V1_STR}/users/me",
         headers={"Authorization": f"Bearer {token}"},
     )
-    return response.status_code
 
 
-def test_profile_refuses_a_token_not_signed_by_this_server(
-    client: TestClient, db: Session
+@pytest.mark.parametrize(
+    "make_token",
+    [
+        pytest.param(
+            lambda user_id: jwt.encode(
+                {"sub": str(user_id)}, "another-key", algorithm=ALGORITHM
+            ),
+            id="not signed by this server",
+        ),
+        pytest.param(
+            lambda user_id: create_access_token(user_id, timedelta(minutes=-1)),
+            id="expired",
+        ),
+        pytest.param(lambda _user_id: "not-a-token", id="malformed"),
+    ],
+)
+def test_profile_answers_a_token_it_cannot_validate_with_401(
+    client: TestClient, db: Session, make_token: Callable[[uuid.UUID], str]
 ) -> None:
     user = create_random_user(db)
-    forged = jwt.encode({"sub": str(user.id)}, "another-key", algorithm=ALGORITHM)
-    assert get_profile(client, forged) == 403
+    response = profile_response(client, make_token(user.id))
+    assert response.status_code == 401
+    assert response.headers["WWW-Authenticate"] == "Bearer"
 
 
 def test_profile_refuses_a_token_for_a_deleted_user(
@@ -57,7 +77,7 @@ def test_profile_refuses_a_token_for_a_deleted_user(
     token = create_access_token(user.id, timedelta(minutes=5))
     db.delete(user)
     db.commit()
-    assert get_profile(client, token) == 404
+    assert profile_response(client, token).status_code == 404
 
 
 def test_profile_refuses_an_inactive_user(client: TestClient, db: Session) -> None:
@@ -66,4 +86,4 @@ def test_profile_refuses_an_inactive_user(client: TestClient, db: Session) -> No
     db.add(user)
     db.commit()
     token = create_access_token(user.id, timedelta(minutes=5))
-    assert get_profile(client, token) == 400
+    assert profile_response(client, token).status_code == 400
