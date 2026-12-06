@@ -8,11 +8,8 @@ from sqlalchemy import (
     BigInteger,
     DateTime,
     ForeignKeyConstraint,
-<<<<<<< HEAD
     Index,
-=======
     String,
->>>>>>> codex/research-os-33
     UniqueConstraint,
     text,
 )
@@ -79,16 +76,13 @@ class ResearchMessage(SQLModel, table=True):
             ondelete="CASCADE",
         ),
         UniqueConstraint("project_id", "conversation_id", "request_id"),
-<<<<<<< HEAD
         UniqueConstraint("project_id", "id", name="uq_researchmessage_project_id"),
-=======
         UniqueConstraint(
             "project_id",
             "conversation_id",
             "id",
             name="uq_researchmessage_memory_origin",
         ),
->>>>>>> codex/research-os-33
     )
 
     id: int | None = Field(default=None, primary_key=True, sa_type=BigInteger)
