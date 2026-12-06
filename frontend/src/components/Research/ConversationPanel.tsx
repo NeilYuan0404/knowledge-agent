@@ -9,6 +9,7 @@ import { researchApi, researchStatus } from "@/lib/researchApi"
 import { LiteratureResult } from "./LiteratureResult"
 import { ObjectivePanel } from "./ObjectivePanel"
 import { researchTextArea } from "./ProjectEditor"
+import { ProjectMemoryPanel } from "./ProjectMemoryPanel"
 
 export function ConversationPanel({
   researcher,
@@ -91,7 +92,8 @@ export function ConversationPanel({
           return (
             <li
               key={message.id}
-              className="rounded-xl border bg-background px-5 py-4"
+              id={`research-message-${message.id}`}
+              className="scroll-mt-5 target:border-primary rounded-xl border bg-background px-5 py-4"
             >
               {message.author === "assistant" && (
                 <p className="mb-1 text-xs font-medium text-muted-foreground">
@@ -106,6 +108,13 @@ export function ConversationPanel({
           )
         })}
       </ol>
+      <ProjectMemoryPanel
+        researcher={researcher}
+        projectId={project.id}
+        conversationId={conversation}
+        messages={query.data.messages}
+        onSessionExpired={onSessionExpired}
+      />
       <ObjectivePanel
         researcher={researcher}
         projectId={project.id}

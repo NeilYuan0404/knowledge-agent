@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 from uuid import UUID, uuid4
 
 from pydantic import JsonValue
@@ -7,8 +8,13 @@ from sqlalchemy import (
     BigInteger,
     DateTime,
     ForeignKeyConstraint,
+<<<<<<< HEAD
     Index,
+=======
+    String,
+>>>>>>> codex/research-os-33
     UniqueConstraint,
+    text,
 )
 from sqlmodel import Field, SQLModel
 
@@ -48,6 +54,9 @@ class ResearchProject(SQLModel, table=True):
     owner_id: UUID = Field(foreign_key="researchaccount.user_id", ondelete="CASCADE")
     request_id: UUID
     title: str = Field(max_length=160)
+    memory_version: int = Field(
+        default=0, sa_column_kwargs={"server_default": text("0")}
+    )
     created_at: datetime = Field(
         default_factory=get_datetime_utc, sa_type=DateTime(timezone=True)
     )
@@ -70,7 +79,16 @@ class ResearchMessage(SQLModel, table=True):
             ondelete="CASCADE",
         ),
         UniqueConstraint("project_id", "conversation_id", "request_id"),
+<<<<<<< HEAD
         UniqueConstraint("project_id", "id", name="uq_researchmessage_project_id"),
+=======
+        UniqueConstraint(
+            "project_id",
+            "conversation_id",
+            "id",
+            name="uq_researchmessage_memory_origin",
+        ),
+>>>>>>> codex/research-os-33
     )
 
     id: int | None = Field(default=None, primary_key=True, sa_type=BigInteger)
@@ -141,49 +159,7 @@ class ResearchModelAttempt(SQLModel, table=True):
     deadline: datetime = Field(sa_type=DateTime(timezone=True))
     finished_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
     tokens: int
-
-
-class ResearchLiteratureSearch(SQLModel, table=True):
-    __table_args__ = (
-        ForeignKeyConstraint(
-            ["project_id", "objective_id"],
-            ["researchobjective.project_id", "researchobjective.id"],
-            ondelete="CASCADE",
-        ),
-        ForeignKeyConstraint(
-            ["project_id", "message_id"],
-            ["researchmessage.project_id", "researchmessage.id"],
-            ondelete="CASCADE",
-        ),
-        UniqueConstraint("project_id", "id"),
-    )
-
-    id: UUID = Field(default_factory=uuid4, primary_key=True)
-    project_id: UUID
-    objective_id: UUID = Field(unique=True)
-    message_id: int = Field(sa_type=BigInteger, unique=True)
-    searched_at: datetime = Field(sa_type=DateTime(timezone=True))
-    receipt: dict[str, JsonValue] = Field(sa_type=JSON)
-
-
-class ResearchLiteratureSource(SQLModel, table=True):
-    __table_args__ = (
-        ForeignKeyConstraint(
-            ["project_id", "search_id"],
-            ["researchliteraturesearch.project_id", "researchliteraturesearch.id"],
-            ondelete="CASCADE",
-        ),
-        Index("ix_researchliteraturesource_project_search", "project_id", "search_id"),
-    )
-
-    id: UUID = Field(default_factory=uuid4, primary_key=True)
-    project_id: UUID
-    search_id: UUID
-    position: int
-    record: dict[str, JsonValue] = Field(sa_type=JSON)
-
-
-material_recipient: str | None = Field(default=None, max_length=320)
+    material_recipient: str | None = Field(default=None, max_length=320)
 
 
 class ResearchMaterial(SQLModel, table=True):
@@ -246,3 +222,100 @@ class ResearchModelMaterialExcerpt(SQLModel, table=True):
     material_id: UUID
     locator: str = Field(max_length=80)
     grant_id: UUID = Field(index=True)
+
+
+class ResearchLiteratureSearch(SQLModel, table=True):
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["project_id", "objective_id"],
+            ["researchobjective.project_id", "researchobjective.id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["project_id", "message_id"],
+            ["researchmessage.project_id", "researchmessage.id"],
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("project_id", "id"),
+    )
+
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    project_id: UUID
+    objective_id: UUID = Field(unique=True)
+    message_id: int = Field(sa_type=BigInteger, unique=True)
+    searched_at: datetime = Field(sa_type=DateTime(timezone=True))
+    receipt: dict[str, JsonValue] = Field(sa_type=JSON)
+
+
+class ResearchLiteratureSource(SQLModel, table=True):
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["project_id", "search_id"],
+            ["researchliteraturesearch.project_id", "researchliteraturesearch.id"],
+            ondelete="CASCADE",
+        ),
+        Index("ix_researchliteraturesource_project_search", "project_id", "search_id"),
+    )
+
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    project_id: UUID
+    search_id: UUID
+    position: int
+    record: dict[str, JsonValue] = Field(sa_type=JSON)
+
+
+class ResearchMemoryConfirmation(SQLModel, table=True):
+    __table_args__ = (
+        UniqueConstraint("project_id", "id"),
+        UniqueConstraint("project_id", "request_id"),
+    )
+
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    project_id: UUID = Field(foreign_key="researchproject.id", ondelete="CASCADE")
+    request_id: UUID
+    researcher_id: UUID = Field(
+        foreign_key="researchaccount.user_id", ondelete="CASCADE"
+    )
+    version: int
+    confirmed_at: datetime = Field(
+        default_factory=get_datetime_utc, sa_type=DateTime(timezone=True)
+    )
+
+
+MemoryKind = Literal[
+    "decision", "key_parameter", "protocol_change", "task_completion", "open_question"
+]
+
+
+class ResearchMemoryProposal(SQLModel, table=True):
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["project_id", "conversation_id", "message_id"],
+            [
+                "researchmessage.project_id",
+                "researchmessage.conversation_id",
+                "researchmessage.id",
+            ],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["project_id", "confirmation_id"],
+            ["researchmemoryconfirmation.project_id", "researchmemoryconfirmation.id"],
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("project_id", "request_id"),
+    )
+
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    project_id: UUID
+    request_id: UUID
+    conversation_id: UUID
+    message_id: int = Field(sa_type=BigInteger)
+    kind: MemoryKind = Field(sa_type=String(32))
+    statement: str
+    rationale: str | None = None
+    sources: list[dict[str, str | None]] = Field(default_factory=list, sa_type=JSON)
+    confirmation_id: UUID | None = None
+    created_at: datetime = Field(
+        default_factory=get_datetime_utc, sa_type=DateTime(timezone=True)
+    )

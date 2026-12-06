@@ -1,9 +1,12 @@
 import { isAxiosError } from "axios"
 
 import {
+  type ConfirmationInput,
   type ObjectiveInput,
+  type ProposalInput,
   type RepeatObjectiveInput,
   ResearchAuthService,
+  ResearchMemoryService,
   ResearchObjectivesService,
   ResearchProjectsService,
   type ResumeObjectiveInput,
@@ -90,6 +93,38 @@ export const researchApi = {
         signal,
       })
     ).data,
+  projectMemory: async (
+    researcher: string,
+    project_id: string,
+    signal: AbortSignal,
+  ) =>
+    (
+      await ResearchMemoryService.memoryReadProjectMemory({
+        ...researcherOptions(researcher),
+        path: { project_id },
+        signal,
+      })
+    ).data,
+  recordProposal: (
+    researcher: string,
+    project_id: string,
+    body: ProposalInput,
+  ) =>
+    ResearchMemoryService.memoryRecordProposal({
+      ...researcherOptions(researcher),
+      path: { project_id },
+      body,
+    }),
+  confirmProposals: (
+    researcher: string,
+    project_id: string,
+    body: ConfirmationInput,
+  ) =>
+    ResearchMemoryService.memoryConfirmProposals({
+      ...researcherOptions(researcher),
+      path: { project_id },
+      body,
+    }),
   objectiveWorkspace: async (
     researcher: string,
     path: ConversationPath,
