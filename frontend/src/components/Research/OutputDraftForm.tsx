@@ -1,10 +1,18 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { useRef, useState } from "react"
-import type { GrantView, ObjectiveWorkspaceView, OutputView } from "@/client"
+import type {
+  GrantView,
+  LiteratureSourceView,
+  ObjectiveWorkspaceView,
+  OutputView,
+} from "@/client"
 import { LoadingButton } from "@/components/ui/loading-button"
-import type { LiteratureSource } from "@/lib/literatureSources"
 import { randomId } from "@/lib/randomId"
-import { researchApi, researchStatus } from "@/lib/researchApi"
+import {
+  objectiveQueryKey,
+  researchApi,
+  researchStatus,
+} from "@/lib/researchApi"
 import { researchTextArea } from "./ProjectEditor"
 
 export type DraftContext = {
@@ -12,7 +20,7 @@ export type DraftContext = {
   projectId: string
   conversationId: string
   materialSelections: GrantView[]
-  literatureSources: LiteratureSource[]
+  literatureSources: LiteratureSourceView[]
   onMaterialsUsed: () => void
   onSessionExpired: () => void
 }
@@ -28,7 +36,15 @@ export function OutputDraftForm({
 }) {
   const queryClient = useQueryClient()
   const [prompt, setPrompt] = useState("")
-  const [includeCurrent, setIncludeCurrent] = useState(false)
+  const revisionId = output.current.id
+  const [approval, setApproval] = useState({ revisionId, granted: false })
+  if (approval.revisionId !== revisionId) {
+    setApproval({ revisionId, granted: false })
+  }
+  const includeCurrent =
+    approval.revisionId === revisionId &&
+    approval.granted &&
+    Boolean(output.current.content)
   const [sources, setSources] = useState<Record<string, string>>({})
   const [pending, setPending] = useState(false)
   const [error, setError] = useState("")
@@ -44,7 +60,7 @@ export function OutputDraftForm({
     const content = prompt.trim()
     const options = {
       output_id: output.id,
-      expected_revision: output.current.id,
+      expected_revision: revisionId,
       include_current_text: includeCurrent,
       material_selections: materialSelections.map(
         ({ origin_project_id, material_id, locators }) => ({
@@ -72,13 +88,7 @@ export function OutputDraftForm({
           options,
         },
       )
-      const key = [
-        "research",
-        researcher,
-        "objective",
-        projectId,
-        conversationId,
-      ]
+      const key = objectiveQueryKey(researcher, projectId, conversationId)
       await queryClient.cancelQueries({ queryKey: key })
       queryClient.setQueryData<ObjectiveWorkspaceView>(key, {
         latest,
@@ -86,7 +96,7 @@ export function OutputDraftForm({
       })
       void queryClient.invalidateQueries({ queryKey: key })
       setPrompt("")
-      setIncludeCurrent(false)
+      setApproval({ revisionId, granted: false })
       setSources({})
       context.onMaterialsUsed()
       attempt.current = null
@@ -128,7 +138,9 @@ export function OutputDraftForm({
             type="checkbox"
             checked={includeCurrent}
             disabled={disabled || pending}
-            onChange={(event) => setIncludeCurrent(event.target.checked)}
+            onChange={(event) =>
+              setApproval({ revisionId, granted: event.target.checked })
+            }
           />
           我授权将当前草稿正文发送给模型
         </label>

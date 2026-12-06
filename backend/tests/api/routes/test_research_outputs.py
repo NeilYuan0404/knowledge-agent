@@ -264,3 +264,90 @@ def test_output_cites_dispatched_aggregates_and_leaves_competing_edit_intact(
             ).status_code
             == 409
         )
+
+        # A stale outbound approval cannot be reused by confirming the pause.
+        before = len(fake_provider.requests)
+        request = {
+            "request_id": str(uuid4()),
+            "kind": "draft_output",
+            "content": "Restart a synthetic draft from the current version",
+            "options": {
+                "output_id": created["id"],
+                "expected_revision": base,
+                "include_current_text": True,
+            },
+        }
+        stale = browser.post(objectives, json=request, headers=ORIGIN)
+        assert stale.status_code == 202, stale.text
+        stale_url = f"{objectives}/{stale.json()['id']}"
+        assert wait_for_objective(browser, stale_url, "waiting_for_input")[
+            "failure"
+        ] == ("consequential_choice")
+        assert (
+            browser.post(
+                f"{stale_url}/resume",
+                json={"request_id": str(uuid4()), "content": "Continue"},
+                headers=ORIGIN,
+            ).status_code
+            == 409
+        )
+        assert len(fake_provider.requests) == before
+        assert browser.post(f"{stale_url}/stop", headers=ORIGIN).json()["status"] == (
+            "stopped"
+        )
+
+        restarted = browser.post(
+            objectives,
+            json={
+                **request,
+                "request_id": str(uuid4()),
+                "options": {
+                    "output_id": created["id"],
+                    "expected_revision": edit.json()["id"],
+                    "include_current_text": False,
+                },
+            },
+            headers=ORIGIN,
+        )
+        assert restarted.status_code == 202, restarted.text
+        wait_for_objective(
+            browser, f"{objectives}/{restarted.json()['id']}", "completed"
+        )
+        assert len(fake_provider.requests) == before + 1
+        outbound = fake_provider.requests[-1]["body"]["messages"][-1]["content"]
+        assert outbound == request["content"]
+
+
+def test_empty_formatted_output_draft_records_reported_model_usage(
+    provision: Provision, fake_provider: FakeProviderState
+) -> None:
+    prompt = "Draft a synthetic fixture with no content"
+    fake_provider.scripts.append(Script(match=prompt, chunks=["```r\n\n```"]))
+    with TestClient(app, base_url=settings.FRONTEND_HOST) as browser:
+        enroll(browser, f"output-{uuid4().hex}@example.com", provision)
+        project = create_project(browser, "Synthetic empty draft")
+        output = browser.post(
+            f"{BASE}/projects/{project['id']}/outputs",
+            json={"kind": "r_script", "request_id": str(uuid4())},
+            headers=ORIGIN,
+        ).json()
+        objectives = f"{conversation_path(project)}/objectives"
+        started = browser.post(
+            objectives,
+            json={
+                "request_id": str(uuid4()),
+                "kind": "draft_output",
+                "content": prompt,
+                "options": {
+                    "output_id": output["id"],
+                    "expected_revision": output["current"]["id"],
+                },
+            },
+            headers=ORIGIN,
+        )
+        assert started.status_code == 202, started.text
+        failed = wait_for_objective(
+            browser, f"{objectives}/{started.json()['id']}", "failed"
+        )
+        assert failed["failure"] == "provider_failure"
+        assert failed["usage"]["remaining_tokens"] == 59985

@@ -306,7 +306,43 @@ def test_material_grants_gate_exact_provider_context_and_preserve_dispatch_recei
             assert response.status_code == 201, response.text
             return response.json()
 
-        blocked(origin, "Selected excerpts with no grant")
+        before = len(fake_provider.requests)
+        paused = start(origin, "Selected excerpts with no grant", select=True)
+        wait_for_objective(owner, paused, "waiting_for_input")
+        assert len(fake_provider.requests) == before
+        resume = {
+            "request_id": str(uuid4()),
+            "content": "Continue without selected excerpts",
+            "options": {"material_selections": []},
+        }
+        assert (
+            owner.post(
+                f"{paused}/resume",
+                json={**resume, "options": {"material_selections": [{}]}},
+                headers=ORIGIN,
+            ).status_code
+            == 422
+        )
+        resumed = owner.post(f"{paused}/resume", json=resume, headers=ORIGIN)
+        assert resumed.status_code == 202, resumed.text
+        resumed_url = f"{paused.rsplit('/', 1)[0]}/{resumed.json()['id']}"
+        wait_for_objective(owner, resumed_url, "completed")
+        outbound = fake_provider.requests[-1]["body"]["messages"][-1]["content"]
+        assert outbound.endswith(resume["content"])
+        assert text not in outbound
+        assert (
+            owner.post(f"{paused}/resume", json=resume, headers=ORIGIN).json()["id"]
+            == resumed.json()["id"]
+        )
+        assert (
+            owner.post(
+                f"{paused}/resume",
+                json={**resume, "options": {"material_selections": [selection]}},
+                headers=ORIGIN,
+            ).status_code
+            == 409
+        )
+        assert len(fake_provider.requests) == before + 1
         own_grant = grant(origin)
         same = start(origin, "With selected excerpts", select=True)
         wait_for_objective(owner, same, "completed")
@@ -338,11 +374,14 @@ def test_material_grants_gate_exact_provider_context_and_preserve_dispatch_recei
         blocked(destination, "Same owner with permission only in original Project")
 
         cross_grant = grant(destination)
+        before_cross = len(fake_provider.requests)
         cross_run = start(destination, "Cross-Project authorized excerpts", select=True)
         deadline = time.monotonic() + 5
-        while len(fake_provider.requests) < 3 and time.monotonic() < deadline:
+        while (
+            len(fake_provider.requests) == before_cross and time.monotonic() < deadline
+        ):
             time.sleep(0.01)
-        assert len(fake_provider.requests) == 3
+        assert len(fake_provider.requests) == before_cross + 1
         dispatch = owner.get(f"{cross_run}/material-context").json()[0]
         assert dispatch["in_flight"] is True
         assert dispatch["excerpts"][0]["grant_id"] == cross_grant["id"]

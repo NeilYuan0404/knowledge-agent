@@ -5,7 +5,11 @@ import { Button } from "@/components/ui/button"
 import { LoadingButton } from "@/components/ui/loading-button"
 import { literatureQueryKey } from "@/lib/literatureSources"
 import { randomId } from "@/lib/randomId"
-import { researchApi, researchStatus } from "@/lib/researchApi"
+import {
+  objectiveQueryKey,
+  researchApi,
+  researchStatus,
+} from "@/lib/researchApi"
 import { outputQueryKey } from "./OutputPanel"
 import { researchTextArea } from "./ProjectEditor"
 
@@ -55,7 +59,7 @@ export function ObjectivePanel({
   onMaterialsUsed: () => void
 }) {
   const queryClient = useQueryClient()
-  const key = ["research", researcher, "objective", projectId, conversationId]
+  const key = objectiveQueryKey(researcher, projectId, conversationId)
   const path = { project_id: projectId, conversation_id: conversationId }
   const query = useQuery({
     queryKey: key,
@@ -78,9 +82,13 @@ export function ObjectivePanel({
   const latest = query.data?.latest
   const active = isRunning(latest?.status)
   const waiting = latest?.status === "waiting_for_input"
+  const canResume = waiting && latest.kind === "discussion"
   const isLiterature = !waiting && kind === "literature_search"
   const canSubmit = Boolean(
-    content.trim() && (!isLiterature || (approved && publicQuery.trim())),
+    content.trim() &&
+      (isLiterature
+        ? approved && publicQuery.trim()
+        : materialSelections.length <= 6),
   )
 
   useEffect(() => {
@@ -128,15 +136,25 @@ export function ObjectivePanel({
 
   async function submit(action: "start" | "retry" | "resume" | "stop") {
     const text = content.trim()
+    const discussionOptions = {
+      material_selections: materialSelections.map(
+        ({ origin_project_id, material_id, locators }) => ({
+          origin_project_id,
+          material_id,
+          locators,
+        }),
+      ),
+    }
+    const startOptions = isLiterature
+      ? { public_query: publicQuery.trim(), approved_public_query: approved }
+      : discussionOptions
     const signature = JSON.stringify([
       action,
       latest?.id,
       action === "start" || action === "resume" ? text : null,
       action === "start" ? kind : null,
-      action === "start" && isLiterature ? publicQuery.trim() : null,
-      action === "start" && !isLiterature
-        ? materialSelections.map((grant) => grant.id)
-        : null,
+      action === "start" ? startOptions : null,
+      action === "resume" ? discussionOptions : null,
     ])
     if (attempt.current?.action !== signature) {
       attempt.current = { action: signature, requestId: randomId() }
@@ -151,20 +169,7 @@ export function ObjectivePanel({
           request_id,
           content: text,
           kind,
-          options: isLiterature
-            ? {
-                public_query: publicQuery.trim(),
-                approved_public_query: approved,
-              }
-            : {
-                material_selections: materialSelections.map(
-                  ({ origin_project_id, material_id, locators }) => ({
-                    origin_project_id,
-                    material_id,
-                    locators,
-                  }),
-                ),
-              },
+          options: startOptions,
         })
       } else {
         if (!latest) return
@@ -180,6 +185,7 @@ export function ObjectivePanel({
             {
               request_id,
               content: text,
+              options: discussionOptions,
             },
           )
         } else {
@@ -187,7 +193,9 @@ export function ObjectivePanel({
         }
       }
       if (action === "start" || action === "resume") setContent("")
-      if (action === "start" && !isLiterature) onMaterialsUsed()
+      if ((action === "start" && !isLiterature) || action === "resume") {
+        onMaterialsUsed()
+      }
       if (action === "start" && isLiterature) {
         setPublicQuery("")
         setApproved(false)
@@ -317,7 +325,12 @@ export function ObjectivePanel({
           )}
         </div>
       )}
-      {query.data && !active && (
+      {waiting && latest.kind === "draft_output" && (
+        <p className="text-sm">
+          请停止此目标，然后在成果编辑器中更新起草要求、版本或授权来源并重新生成。
+        </p>
+      )}
+      {query.data && !active && (!waiting || canResume) && (
         <form
           className="grid gap-2"
           onSubmit={(event) => {
@@ -391,7 +404,9 @@ export function ObjectivePanel({
             <p className="text-xs text-muted-foreground">
               {isLiterature
                 ? "仅发送公开检索式及必要的查询参数。研究目标保留在此会话中。"
-                : "仅提交合成研究内容。"}
+                : canResume
+                  ? `仅使用本次在资料区所选的授权片段（${materialSelections.length} 项）。`
+                  : "仅提交合成研究内容。"}
             </p>
             <LoadingButton
               type="submit"

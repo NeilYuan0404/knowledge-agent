@@ -1,12 +1,16 @@
+import time
 from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
 from httpx import Response
+from sqlalchemy import text
+from sqlmodel import Session, select
 
 from app.core.config import settings
+from app.core.db import engine
 from app.main import app
+from app.research.models import ResearchProject
 from tests.api.routes.test_research import (
     BASE,
     ORIGIN,
@@ -270,10 +274,7 @@ def test_two_reviewer_tabs_cannot_confirm_the_same_decision_twice(
             == 404
         )
 
-        tabs_ready = Barrier(2)
-
         def submit(tab: TestClient) -> Response:
-            tabs_ready.wait(timeout=5)
             return tab.post(
                 f"{path}/confirmations",
                 headers=ORIGIN,
@@ -281,7 +282,33 @@ def test_two_reviewer_tabs_cannot_confirm_the_same_decision_twice(
             )
 
         with ThreadPoolExecutor(max_workers=2) as tabs:
-            attempts = list(tabs.map(submit, [first, second]))
+            with Session(engine) as blocker, engine.connect() as monitor:
+                blocker.exec(
+                    select(ResearchProject)
+                    .where(ResearchProject.id == UUID(project["id"]))
+                    .with_for_update()
+                ).one()
+                pending = [tabs.submit(submit, tab) for tab in (first, second)]
+                deadline = time.monotonic() + 5
+                # Release the row only after both real confirmation requests are blocked.
+                while time.monotonic() < deadline:
+                    blocked = monitor.execute(
+                        text(
+                            "SELECT count(*) FROM pg_stat_activity "
+                            "WHERE datname = current_database() "
+                            "AND wait_event_type = 'Lock' "
+                            "AND query LIKE 'SELECT researchproject.%FOR UPDATE'"
+                        )
+                    ).scalar_one()
+                    if blocked == 2:
+                        break
+                    monitor.rollback()
+                    time.sleep(0.02)
+                else:
+                    raise AssertionError(
+                        "Both reviewers did not contend for the Project row"
+                    )
+            attempts = [attempt.result(timeout=5) for attempt in pending]
 
         assert sorted(response.status_code for response in attempts) == [201, 409]
         saved = second.get(path).json()

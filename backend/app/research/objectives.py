@@ -1,9 +1,10 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, JsonValue, ValidationError
+from sqlalchemy.orm import aliased
 from sqlmodel import col, select
 from sqlmodel.sql.expression import SelectOfScalar
 from starlette.concurrency import run_in_threadpool
@@ -24,6 +25,7 @@ from app.research.objective_runner import (
     record,
     usage,
 )
+from app.research.objective_steps import DiscussionOptions
 from app.research.projects import MessageText, require_conversation
 
 router = APIRouter(
@@ -112,8 +114,18 @@ def project_attempts(project_id: UUID) -> SelectOfScalar[ResearchObjective]:
 
 
 def latest_attempt(session: SessionDep, project_id: UUID) -> ResearchObjective | None:
+    successor = aliased(ResearchObjective)
+    has_successor = (
+        select(successor.id)
+        .where(
+            successor.project_id == project_id,
+            successor.previous_id == ResearchObjective.id,
+        )
+        .exists()
+    )
     run = session.exec(
         project_attempts(project_id)
+        .where(~has_successor)
         .order_by(col(ResearchObjective.created_at).desc(), col(ResearchObjective.id))
         .limit(1)
     ).first()
@@ -121,6 +133,12 @@ def latest_attempt(session: SessionDep, project_id: UUID) -> ResearchObjective |
         fail(run, "interrupted")
         session.flush()
     return run
+
+
+def next_created_at(now: datetime, latest: ResearchObjective | None) -> datetime:
+    if latest is not None and latest.created_at >= now:
+        return latest.created_at + timedelta(microseconds=1)
+    return now
 
 
 def save_objective(
@@ -168,6 +186,7 @@ def save_objective(
         kind=body.kind,
         content=body.content,
         options=options,
+        created_at=next_created_at(now, latest),
         deadline=now + RUN_LIMIT,
         status="queued",
     )
@@ -282,6 +301,7 @@ class RepeatObjectiveInput(BaseModel):
 
 class ResumeObjectiveInput(RepeatObjectiveInput):
     content: MessageText
+    options: DiscussionOptions | None = None
 
 
 def save_continuation(
@@ -295,17 +315,28 @@ def save_continuation(
     scoped_project(session, researcher, project_id, conversation_id)
     previous = objective_by_id(session, project_id, conversation_id, objective_id)
     latest = latest_attempt(session, project_id)
+    options = previous.options
+    follow_up = previous.follow_up
     resume = isinstance(body, ResumeObjectiveInput)
-    follow_up = (
-        body.content if isinstance(body, ResumeObjectiveInput) else previous.follow_up
-    )
+    if resume:
+        if previous.kind != "discussion":
+            raise HTTPException(
+                409, "Stop this objective and start it with updated options"
+            )
+        follow_up = body.content
+        if body.options is not None:
+            options = body.options.model_dump(mode="json", exclude_defaults=True)
     existing = session.exec(
         project_attempts(project_id).where(
             ResearchObjective.request_id == body.request_id
         )
     ).first()
     if existing is not None:
-        if existing.previous_id != previous.id or existing.follow_up != follow_up:
+        if (
+            existing.previous_id != previous.id
+            or existing.follow_up != follow_up
+            or existing.options != options
+        ):
             raise HTTPException(409, "Request already used with different content")
         return view(session, researcher, existing, latest=existing is latest), False
 
@@ -315,7 +346,10 @@ def save_continuation(
         if resume
         else retry_available(previous, now)
     )
-    if previous is not latest or not eligible:
+    successor = session.exec(
+        project_attempts(project_id).where(ResearchObjective.previous_id == previous.id)
+    ).first()
+    if successor is not None or previous is not latest or not eligible:
         raise HTTPException(409, "Objective cannot be resumed")
 
     run = ResearchObjective(
@@ -326,8 +360,9 @@ def save_continuation(
         kind=previous.kind,
         content=previous.content,
         follow_up=follow_up,
-        options=previous.options,
+        options=options,
         results=previous.results,
+        created_at=next_created_at(now, latest),
         deadline=now + RUN_LIMIT,
         status="queued",
     )

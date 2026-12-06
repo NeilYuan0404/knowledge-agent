@@ -139,6 +139,9 @@ test("two invited Researchers switch private Projects and reopen a saved Convers
     await owner.getByRole("button", { name: "开始目标" }).click()
     await expect(owner.getByText("模型服务暂时无法完成这一步。")).toBeVisible()
     await expect(owner.getByText("今日剩余 14 次模型调用")).toBeVisible()
+    await expect(
+      owner.getByText("59,985 tokens", { exact: false }),
+    ).toBeVisible()
     await owner
       .getByLabel("记录研究进展")
       .fill("模型暂不可用时记录的研究进展。")

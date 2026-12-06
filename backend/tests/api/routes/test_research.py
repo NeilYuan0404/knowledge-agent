@@ -3,8 +3,9 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable, Iterator
+from datetime import timedelta
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -15,6 +16,7 @@ from app.core.db import engine
 from app.main import app
 from app.models import User
 from app.research import operator
+from app.research.models import ResearchObjective
 from tests.fake_provider import FakeProviderState, Script
 
 BASE = f"{settings.API_V1_STR}/research"
@@ -317,16 +319,24 @@ def test_objective_saves_input_before_dispatch_and_reopens_progress(
             ).status_code
             == 422
         )
+        sign_in(fresh, email)
+        input_at_dispatch = []
+
+        def read_durable_input() -> None:
+            response = fresh.get(path)
+            assert response.status_code == 200
+            input_at_dispatch.append(response.json()["messages"][-1]["content"])
+
+        fake_provider.on_request = read_durable_input
         started = browser.post(f"{path}/objectives", json=body, headers=ORIGIN)
         assert started.status_code == 202
         assert started.json()["status"] == "queued"
-        assert browser.get(path).json()["messages"][-1]["content"] == body["content"]
         objective_id = started.json()["id"]
 
-        sign_in(fresh, email)
         finished = wait_for_objective(
             fresh, f"{path}/objectives/{objective_id}", "completed"
         )
+        assert input_at_dispatch == [body["content"]]
         assert fresh.get(f"{path}/objectives").json()["latest"] == finished
         assert [event["kind"] for event in finished["events"]] == [
             "queued",
@@ -456,12 +466,20 @@ def test_retry_uses_saved_steps_and_rejects_stale_requests(
             == 201
         )
 
+        # Simulate the wall clock moving backwards between attempts.
+        with Session(engine) as db:
+            original = db.get(ResearchObjective, UUID(started["id"]))
+            assert original is not None
+            original.created_at += timedelta(minutes=1)
+            db.commit()
         body = {"request_id": str(uuid4())}
         retry = browser.post(f"{run_path}/retry", json=body, headers=ORIGIN)
         assert retry.status_code == 202
         assert retry.json()["previous_id"] == started["id"]
         retried_path = f"{path}/objectives/{retry.json()['id']}"
         finished = wait_for_objective(browser, retried_path, "completed")
+        assert browser.get(f"{path}/objectives").json()["latest"] == finished
+        assert browser.get(run_path).json()["can_retry"] is False
         assert [
             event["step"]
             for event in finished["events"]

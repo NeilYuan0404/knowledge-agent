@@ -610,105 +610,107 @@ export function OutputPanel(context: DraftContext) {
       {list.isPending && (
         <p className="text-sm text-muted-foreground">正在读取成果…</p>
       )}
-      {list.error || detail.error ? (
+      {(list.error || detail.error) && (
         <Button
           type="button"
           size="sm"
           variant="outline"
-          onClick={() => (list.error ? list.refetch() : detail.refetch())}
+          onClick={() => {
+            if (list.error) void list.refetch()
+            if (detail.error) void detail.refetch()
+          }}
         >
           重新加载成果
         </Button>
-      ) : (
-        list.data && (
-          <>
-            <label className="grid gap-1 text-sm font-medium">
-              打开成果
-              <select
-                className="rounded-md border bg-background px-2 py-1"
-                value={selected}
-                onChange={(event) => setSelected(event.target.value)}
-                disabled={dirty || pending}
+      )}
+      {list.data && (
+        <>
+          <label className="grid gap-1 text-sm font-medium">
+            打开成果
+            <select
+              className="rounded-md border bg-background px-2 py-1"
+              value={selected}
+              onChange={(event) => setSelected(event.target.value)}
+              disabled={dirty || pending}
+            >
+              <option value="">新建成果</option>
+              {list.data.map((output) => (
+                <option key={output.id} value={output.id}>
+                  {output.title}
+                </option>
+              ))}
+            </select>
+          </label>
+          {selected ? (
+            detail.data ? (
+              <OutputEditor
+                key={selected}
+                output={detail.data}
+                context={context}
+                onDirty={setDirty}
+              />
+            ) : detail.isPending ? (
+              <p className="text-sm text-muted-foreground">正在打开成果…</p>
+            ) : null
+          ) : (
+            <form
+              className="grid gap-3"
+              onSubmit={(event) => {
+                event.preventDefault()
+                void create(new FormData(event.currentTarget))
+              }}
+            >
+              <label
+                className="grid gap-1 text-sm font-medium"
+                htmlFor="output-title"
               >
-                <option value="">新建成果</option>
-                {list.data.map((output) => (
-                  <option key={output.id} value={output.id}>
-                    {output.title}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {selected ? (
-              detail.data ? (
-                <OutputEditor
-                  key={selected}
-                  output={detail.data}
-                  context={context}
-                  onDirty={setDirty}
+                成果名称
+                <Input
+                  id="output-title"
+                  name="title"
+                  maxLength={160}
+                  required
+                  disabled={pending}
                 />
-              ) : (
-                <p className="text-sm text-muted-foreground">正在打开成果…</p>
-              )
-            ) : (
-              <form
-                className="grid gap-3"
-                onSubmit={(event) => {
-                  event.preventDefault()
-                  void create(new FormData(event.currentTarget))
-                }}
+              </label>
+              <label className="grid gap-1 text-sm font-medium">
+                成果类型
+                <select
+                  className="rounded-md border bg-background px-2 py-1"
+                  name="kind"
+                  disabled={pending}
+                >
+                  {Object.entries(kindLabels).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label
+                className="grid gap-1 text-sm font-medium"
+                htmlFor="output-language"
               >
-                <label
-                  className="grid gap-1 text-sm font-medium"
-                  htmlFor="output-title"
-                >
-                  成果名称
-                  <Input
-                    id="output-title"
-                    name="title"
-                    maxLength={160}
-                    required
-                    disabled={pending}
-                  />
-                </label>
-                <label className="grid gap-1 text-sm font-medium">
-                  成果类型
-                  <select
-                    className="rounded-md border bg-background px-2 py-1"
-                    name="kind"
-                    disabled={pending}
-                  >
-                    {Object.entries(kindLabels).map(([value, label]) => (
-                      <option key={value} value={value}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label
-                  className="grid gap-1 text-sm font-medium"
-                  htmlFor="output-language"
-                >
-                  成果语言
-                  <Input
-                    id="output-language"
-                    name="language"
-                    defaultValue="中文"
-                    maxLength={80}
-                    required
-                    disabled={pending}
-                  />
-                </label>
-                <LoadingButton
-                  type="submit"
-                  loading={pending}
-                  className="justify-self-start"
-                >
-                  创建成果
-                </LoadingButton>
-              </form>
-            )}
-          </>
-        )
+                成果语言
+                <Input
+                  id="output-language"
+                  name="language"
+                  defaultValue="中文"
+                  maxLength={80}
+                  required
+                  disabled={pending}
+                />
+              </label>
+              <LoadingButton
+                type="submit"
+                loading={pending}
+                className="justify-self-start"
+              >
+                创建成果
+              </LoadingButton>
+            </form>
+          )}
+        </>
       )}
       {error && (
         <p role="alert" className="text-sm text-destructive">

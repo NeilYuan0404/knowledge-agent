@@ -108,6 +108,7 @@ def test_approved_literature_search_saves_citations_without_a_model(
         assert "An indexed abstract is available." not in str(source)
         conversation = owner.get(conversation_path(project)).json()
         assert result["message_id"] == conversation["messages"][-1]["id"]
+        assert result["question"] == objective["content"]
         citation_path = (
             f"{BASE}/projects/{project['id']}/literature/sources/{source['id']}"
         )

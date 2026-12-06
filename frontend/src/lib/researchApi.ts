@@ -10,6 +10,7 @@ import {
   type ProposalInput,
   type RepeatObjectiveInput,
   ResearchAuthService,
+  ResearchLiteratureService,
   ResearchMaterialsService,
   ResearchMemoryService,
   ResearchObjectivesService,
@@ -20,7 +21,6 @@ import {
   type UseRevisionInput,
 } from "@/client"
 import { createClient } from "@/client/client"
-import type { LiteratureSearch } from "./literatureSources"
 
 const client = createClient({ baseURL: "", throwOnError: true })
 
@@ -30,6 +30,14 @@ export function researchStatus(error: unknown) {
 
 function researcherOptions(researcher: string) {
   return { client, headers: { "x-researcher-id": researcher } }
+}
+
+export function objectiveQueryKey(
+  researcher: string,
+  projectId: string,
+  conversationId: string,
+) {
+  return ["research", researcher, "objective", projectId, conversationId]
 }
 
 type ConversationPath = { project_id: string; conversation_id: string }
@@ -95,9 +103,8 @@ export const researchApi = {
     signal: AbortSignal,
   ) =>
     (
-      await client.get<LiteratureSearch[], unknown, true>({
-        headers: researcherOptions(researcher).headers,
-        url: "/api/v1/research/projects/{project_id}/literature/searches",
+      await ResearchLiteratureService.literatureListLiteratureSearches({
+        ...researcherOptions(researcher),
         path: { project_id },
         signal,
       })
