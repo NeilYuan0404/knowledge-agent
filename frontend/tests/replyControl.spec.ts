@@ -12,6 +12,97 @@ async function send(page: Page, text: string) {
   await composer.press("Enter")
 }
 
+test("Streaming follows the bottom and preserves the position when reading above it", async ({
+  page,
+  request,
+}) => {
+  const id = marker()
+  const lines = Array.from({ length: 100 }, () => "A line worth reviewing.")
+  await scriptReply(request, {
+    match: id,
+    chunks: [
+      lines.join("\n\n"),
+      "\n\nA chunk while reading.",
+      "\n\nA chunk after returning to the bottom.",
+      "\n\nThe last streaming chunk.",
+    ],
+    delay_seconds: 2,
+  })
+  await page.goto("/")
+  await send(page, `Review ${id}`)
+
+  const reply = page.getByTestId("assistant-message")
+  const pane = page.getByTestId("message-pane")
+  const distanceFromBottom = () =>
+    pane.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop)
+
+  await expect(reply).toContainText(lines[0])
+  await expect.poll(distanceFromBottom).toBeLessThanOrEqual(1)
+  await pane.evaluate((el) => {
+    el.scrollTop = 0
+  })
+  await expect(reply).toContainText("A chunk while reading.")
+  expect(await pane.evaluate((el) => el.scrollTop)).toBe(0)
+
+  await pane.evaluate((el) => {
+    el.scrollTop = el.scrollHeight - el.clientHeight - 16
+  })
+  await expect(reply).toContainText("A chunk after returning to the bottom.")
+  await expect.poll(distanceFromBottom).toBeLessThanOrEqual(1)
+
+  await pane.evaluate((el) => {
+    el.scrollTop = 0
+  })
+  await expect(reply).toContainText("The last streaming chunk.")
+  await expect(page.getByRole("button", { name: "Send" })).toBeVisible()
+  expect(await pane.evaluate((el) => el.scrollTop)).toBe(0)
+
+  await page.reload()
+  await expect(reply).toContainText("The last streaming chunk.")
+  await expect.poll(distanceFromBottom).toBeLessThanOrEqual(1)
+})
+
+test("Assistant Markdown renders with indented R code while streaming and after reload", async ({
+  page,
+  request,
+}) => {
+  const id = marker()
+  const code = "if (ready) {\n  summary(model)\n}\n"
+  await scriptReply(request, {
+    match: id,
+    chunks: [
+      `## Analysis plan\n\n- Fit the model\n- Review estimates\n\n\`\`\`r\n${code}`,
+      "```\n\n[Unsafe link](javascript:alert(1))\n\n<b>Raw HTML</b>",
+    ],
+    delay_seconds: 2,
+  })
+  await page.goto("/")
+  await send(page, `Show an analysis plan ${id}`)
+
+  const reply = page.getByTestId("assistant-message")
+  const heading = reply.getByRole("heading", {
+    name: "Analysis plan",
+    level: 2,
+  })
+  const list = reply.getByRole("listitem")
+  const block = reply.locator("pre code.language-r")
+  await expect(heading).toBeVisible()
+  await expect(list).toHaveText(["Fit the model", "Review estimates"])
+  expect(await block.textContent()).toBe(code)
+  await expect(page.getByRole("button", { name: "Stop" })).toBeVisible()
+
+  const link = reply.getByText("Unsafe link", { exact: true })
+  await expect(link).toBeVisible()
+  await expect(link).not.toHaveAttribute("href", /javascript:/i)
+  await expect(reply.locator("b")).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Send" })).toBeVisible()
+  await page.reload()
+
+  await expect(heading).toBeVisible()
+  await expect(list).toHaveText(["Fit the model", "Review estimates"])
+  expect(await block.textContent()).toBe(code)
+})
+
 test("Stop ends a streaming reply, keeping its text, and survives a reload", async ({
   page,
   request,

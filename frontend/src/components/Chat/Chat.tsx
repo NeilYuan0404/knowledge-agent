@@ -1,6 +1,13 @@
 import { useNavigate } from "@tanstack/react-router"
 import { RotateCcw, SendHorizontal, Square } from "lucide-react"
-import { type KeyboardEvent, useEffect, useRef, useState } from "react"
+import {
+  type KeyboardEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react"
+import Markdown from "react-markdown"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -13,6 +20,8 @@ import { draftKey, useDraft } from "@/lib/drafts"
 import { retryReply, sendMessage, stopReply, useReply } from "@/lib/replies"
 import { cn } from "@/lib/utils"
 
+const followDistance = 32
+
 /** One Conversation, or a new one when `conversationId` is not given. */
 export function Chat({ conversationId }: { conversationId?: string }) {
   const store = useConversationStore()
@@ -24,7 +33,8 @@ export function Chat({ conversationId }: { conversationId?: string }) {
   const [draft, setDraft] = useDraft(draftKey(conversationId))
   // A first Message waiting for the server, before its Conversation exists.
   const [starting, setStarting] = useState(false)
-  const bottomRef = useRef<HTMLDivElement>(null)
+  const messagePane = useRef<HTMLDivElement>(null)
+  const followsLatest = useRef(true)
   const mounted = useRef(true)
   useEffect(() => {
     mounted.current = true
@@ -40,9 +50,10 @@ export function Chat({ conversationId }: { conversationId?: string }) {
     if (missing) void navigate({ to: "/", search: {}, replace: true })
   }, [missing, navigate])
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll on every new text
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ block: "end" })
+  // biome-ignore lint/correctness/useExhaustiveDependencies: measure after messages change the pane's height
+  useLayoutEffect(() => {
+    const pane = messagePane.current
+    if (pane && followsLatest.current) pane.scrollTop = pane.scrollHeight
   }, [messages])
 
   function send() {
@@ -82,7 +93,16 @@ export function Chat({ conversationId }: { conversationId?: string }) {
           now on will be lost when you reload or close the page.
         </div>
       )}
-      <div className="flex-1 space-y-4 overflow-y-auto">
+      <div
+        ref={messagePane}
+        data-testid="message-pane"
+        className="flex-1 space-y-4 overflow-y-auto"
+        onScroll={(event) => {
+          const { scrollHeight, clientHeight, scrollTop } = event.currentTarget
+          followsLatest.current =
+            scrollHeight - clientHeight - scrollTop <= followDistance
+        }}
+      >
         {messages.length === 0 && (
           <p className="pt-12 text-center text-muted-foreground">
             Ask anything to start a Conversation.
@@ -109,7 +129,6 @@ export function Chat({ conversationId }: { conversationId?: string }) {
             />
           )
         })}
-        <div ref={bottomRef} />
       </div>
       <form
         className="flex items-end gap-2"
@@ -153,8 +172,8 @@ export function Chat({ conversationId }: { conversationId?: string }) {
         data-testid="storage-notice"
         className="-mt-2 text-center text-muted-foreground text-xs"
       >
-        Conversations live only in this browser. Clearing site data deletes any
-        you haven't exported.
+        Conversations are saved only in this browser. Clearing this site's data
+        deletes them.
       </p>
     </div>
   )
@@ -197,13 +216,19 @@ function MessageBubble({
         <div
           data-testid={`${message.author}-message`}
           className={cn(
-            "whitespace-pre-wrap break-words rounded-lg px-4 py-2",
+            "wrap-anywhere rounded-lg px-4 py-2",
             message.author === "owner"
-              ? "bg-primary text-primary-foreground"
-              : "bg-muted",
+              ? "whitespace-pre-wrap bg-primary text-primary-foreground"
+              : "chat-markdown bg-muted",
           )}
         >
-          {message.content}
+          {message.author === "owner" ? (
+            message.content
+          ) : (
+            <Markdown skipHtml disallowedElements={["img"]}>
+              {message.content}
+            </Markdown>
+          )}
         </div>
       )}
       {stopped && (
