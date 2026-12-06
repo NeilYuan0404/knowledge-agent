@@ -181,3 +181,68 @@ class ResearchLiteratureSource(SQLModel, table=True):
     search_id: UUID
     position: int
     record: dict[str, JsonValue] = Field(sa_type=JSON)
+
+
+material_recipient: str | None = Field(default=None, max_length=320)
+
+
+class ResearchMaterial(SQLModel, table=True):
+    __table_args__ = (
+        UniqueConstraint("project_id", "id"),
+        UniqueConstraint("project_id", "request_id"),
+    )
+
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    project_id: UUID = Field(
+        foreign_key="researchproject.id", ondelete="CASCADE", index=True
+    )
+    request_id: UUID
+    filename: str = Field(max_length=240)
+    format: str = Field(max_length=12)
+    kind: str = Field(max_length=24)
+    checksum: str = Field(max_length=64)
+    size: int
+    status: str = Field(max_length=12)
+    limitation: str | None = None
+    excerpts: list[dict[str, JsonValue]] = Field(sa_type=JSON)
+    created_at: datetime = Field(
+        default_factory=get_datetime_utc, sa_type=DateTime(timezone=True)
+    )
+
+
+class ResearchMaterialGrant(SQLModel, table=True):
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["origin_project_id", "material_id"],
+            ["researchmaterial.project_id", "researchmaterial.id"],
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("destination_project_id", "request_id"),
+    )
+
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    destination_project_id: UUID = Field(
+        foreign_key="researchproject.id", ondelete="CASCADE", index=True
+    )
+    request_id: UUID
+    origin_project_id: UUID
+    material_id: UUID
+    locators: list[str] = Field(sa_type=JSON)
+    recipient: str = Field(max_length=320)
+    authorized_by: UUID = Field(foreign_key="researchaccount.user_id", ondelete="CASCADE")
+    authorized_at: datetime = Field(
+        default_factory=get_datetime_utc, sa_type=DateTime(timezone=True)
+    )
+    revoked_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
+
+
+class ResearchModelMaterialExcerpt(SQLModel, table=True):
+    attempt_id: UUID = Field(
+        foreign_key="researchmodelattempt.id", ondelete="CASCADE", primary_key=True
+    )
+    position: int = Field(primary_key=True)
+    # Stable origin references survive eventual deletion of the original or grant.
+    origin_project_id: UUID
+    material_id: UUID
+    locator: str = Field(max_length=80)
+    grant_id: UUID = Field(index=True)

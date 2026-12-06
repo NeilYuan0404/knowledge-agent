@@ -64,6 +64,7 @@ services:
       - ./backend/htmlcov:/app/backend/htmlcov
     environment:
       FASTAPI_ENV: "development"
+      RESEARCH_MATERIAL_LOCAL_DIR: /tmp/research-materials
 
 
   # The fake OpenAI-compatible model provider, for Playwright in Docker. Point

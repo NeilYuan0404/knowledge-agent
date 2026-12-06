@@ -1,4 +1,5 @@
 import warnings
+from pathlib import Path
 from typing import Literal, Self
 from urllib.parse import urlsplit
 
@@ -31,6 +32,13 @@ class Settings(BaseSettings):
     SENTRY_DSN: HttpUrl | None = None
     DATABASE_URL: PostgresDsn
     RESEARCH_OPERATOR_DATABASE_URL: PostgresDsn | None = None
+
+    RESEARCH_MATERIAL_LOCAL_DIR: Path | None = None
+    RESEARCH_MATERIAL_S3_ENDPOINT: HttpUrl | None = None
+    RESEARCH_MATERIAL_S3_BUCKET: str | None = None
+    RESEARCH_MATERIAL_S3_REGION: str | None = None
+    RESEARCH_MATERIAL_S3_ACCESS_KEY: str | None = None
+    RESEARCH_MATERIAL_S3_SECRET_KEY: str | None = None
 
     @field_validator("DATABASE_URL", "RESEARCH_OPERATOR_DATABASE_URL", mode="before")
     @classmethod

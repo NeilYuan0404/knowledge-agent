@@ -1,5 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 import 'dotenv/config'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 // Locally, Playwright starts its own backend (serving the built frontend) on
 // this port, pointed at the fake model provider: never at a real, paid API.
@@ -128,6 +131,9 @@ export default defineConfig({
             LLM_API_KEY: 'fake-key',
             LLM_CHAT_MODEL: 'fake-model',
             FRONTEND_HOST: baseURL,
+            RESEARCH_MATERIAL_LOCAL_DIR:
+              process.env.RESEARCH_MATERIAL_LOCAL_DIR ??
+              mkdtempSync(join(tmpdir(), 'research-materials-')),
           },
         },
       ],

@@ -99,8 +99,17 @@ def research_provider_is_configured() -> bool:
     return approved or controlled
 
 
-async def complete_research_step(system_prompt: str, text: str) -> ResearchCompletion:
+def research_model_recipient() -> str | None:
     if not research_provider_is_configured():
+        return None
+    return f"{str(settings.LLM_BASE_URL).rstrip('/')} · {settings.LLM_CHAT_MODEL}"
+
+
+async def complete_research_step(
+    system_prompt: str, text: str, *, expected_recipient: str | None = None
+) -> ResearchCompletion:
+    recipient = research_model_recipient()
+    if recipient is None or (expected_recipient and recipient != expected_recipient):
         raise ProviderError("approved provider is unavailable", "NotConfigured")
 
     prompt = [
