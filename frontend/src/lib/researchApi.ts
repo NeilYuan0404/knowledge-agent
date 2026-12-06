@@ -3,16 +3,21 @@ import { isAxiosError } from "axios"
 import {
   type Body_research_materials_upload_material,
   type ConfirmationInput,
+  type EditInput,
   type GrantInput,
   type ObjectiveInput,
+  type OutputInput,
   type ProposalInput,
   type RepeatObjectiveInput,
   ResearchAuthService,
   ResearchMaterialsService,
   ResearchMemoryService,
   ResearchObjectivesService,
+  ResearchOutputsService,
   ResearchProjectsService,
   type ResumeObjectiveInput,
+  type ReviewInput,
+  type UseRevisionInput,
 } from "@/client"
 import { createClient } from "@/client/client"
 import type { LiteratureSearch } from "./literatureSources"
@@ -29,6 +34,7 @@ function researcherOptions(researcher: string) {
 
 type ConversationPath = { project_id: string; conversation_id: string }
 type ObjectivePath = ConversationPath & { objective_id: string }
+type OutputPath = { project_id: string; output_id: string }
 
 export const researchApi = {
   session: async (signal: AbortSignal) =>
@@ -189,6 +195,86 @@ export const researchApi = {
       path: { project_id },
       body,
     }),
+  outputs: async (
+    researcher: string,
+    project_id: string,
+    signal: AbortSignal,
+  ) =>
+    (
+      await ResearchOutputsService.outputsListOutputs({
+        ...researcherOptions(researcher),
+        path: { project_id },
+        signal,
+      })
+    ).data,
+  output: async (researcher: string, path: OutputPath, signal: AbortSignal) =>
+    (
+      await ResearchOutputsService.outputsReadOutput({
+        ...researcherOptions(researcher),
+        path,
+        signal,
+      })
+    ).data,
+  createOutput: async (
+    researcher: string,
+    project_id: string,
+    body: OutputInput,
+  ) =>
+    (
+      await ResearchOutputsService.outputsStartOutput({
+        ...researcherOptions(researcher),
+        path: { project_id },
+        body,
+      })
+    ).data,
+  saveOutputEdit: async (
+    researcher: string,
+    path: OutputPath,
+    body: EditInput,
+  ) =>
+    (
+      await ResearchOutputsService.outputsSaveEdit({
+        ...researcherOptions(researcher),
+        path,
+        body,
+      })
+    ).data,
+  applyOutputProposal: async (
+    researcher: string,
+    path: OutputPath,
+    body: UseRevisionInput,
+  ) =>
+    (
+      await ResearchOutputsService.outputsApplyProposal({
+        ...researcherOptions(researcher),
+        path,
+        body,
+      })
+    ).data,
+  restoreOutputRevision: async (
+    researcher: string,
+    path: OutputPath,
+    body: UseRevisionInput,
+  ) =>
+    (
+      await ResearchOutputsService.outputsRestoreRevision({
+        ...researcherOptions(researcher),
+        path,
+        body,
+      })
+    ).data,
+  reviewOutput: async (
+    researcher: string,
+    path: OutputPath,
+    body: ReviewInput,
+  ) =>
+    (
+      await ResearchOutputsService.outputsReviewRevision({
+        ...researcherOptions(researcher),
+        path,
+        body,
+      })
+    ).data,
   objectiveWorkspace: async (
     researcher: string,
     path: ConversationPath,

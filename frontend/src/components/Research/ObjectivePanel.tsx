@@ -6,6 +6,7 @@ import { LoadingButton } from "@/components/ui/loading-button"
 import { literatureQueryKey } from "@/lib/literatureSources"
 import { randomId } from "@/lib/randomId"
 import { researchApi, researchStatus } from "@/lib/researchApi"
+import { outputQueryKey } from "./OutputPanel"
 import { researchTextArea } from "./ProjectEditor"
 
 const statusText: Record<string, string> = {
@@ -104,6 +105,11 @@ export function ObjectivePanel({
           conversationId,
         ],
       })
+      if (latest.kind === "draft_output") {
+        void queryClient.invalidateQueries({
+          queryKey: outputQueryKey(researcher, projectId),
+        })
+      }
       if (latest.kind === "literature_search") {
         void queryClient.invalidateQueries({
           queryKey: literatureQueryKey(researcher, projectId),
