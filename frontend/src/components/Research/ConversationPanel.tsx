@@ -1,0 +1,135 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useEffect, useRef, useState } from "react"
+import type { ProjectView as Project } from "@/client"
+import { Button } from "@/components/ui/button"
+import { LoadingButton } from "@/components/ui/loading-button"
+import { randomId } from "@/lib/randomId"
+import { researchApi, researchStatus } from "@/lib/researchApi"
+import { researchTextArea } from "./ProjectEditor"
+
+export function ConversationPanel({
+  researcher,
+  project,
+  conversation,
+  onSessionExpired,
+}: {
+  researcher: string
+  project: Project
+  conversation: string
+  onSessionExpired: () => void
+}) {
+  const queryClient = useQueryClient()
+  const key = ["research", researcher, "conversation", project.id, conversation]
+  const query = useQuery({
+    queryKey: key,
+    retry: false,
+    gcTime: 0,
+    queryFn: ({ signal }) =>
+      researchApi.conversation(researcher, project.id, conversation, signal),
+  })
+  const [content, setContent] = useState("")
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState("")
+  const attempt = useRef<{ text: string; id: string }>(null)
+  useEffect(() => {
+    if (researchStatus(query.error) === 401) {
+      onSessionExpired()
+    }
+  }, [query.error, onSessionExpired])
+  const missing = researchStatus(query.error) === 404
+
+  if (query.isPending) return <p role="status">正在加载会话…</p>
+  if (query.error) {
+    return (
+      <div className="grid justify-items-start gap-3">
+        <p role="alert">
+          {missing ? "无法打开此会话。" : "暂时无法加载会话。"}
+        </p>
+        {!missing && (
+          <Button variant="outline" onClick={() => query.refetch()}>
+            重试
+          </Button>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <div className="mx-auto flex max-w-3xl flex-col gap-6">
+      <div className="border-b pb-4">
+        <h1 className="wrap-anywhere text-2xl font-semibold">
+          {project.title}
+        </h1>
+        <h2 className="mt-2 text-sm font-medium text-muted-foreground">
+          项目会话
+        </h2>
+      </div>
+      <ol aria-label="会话消息" className="grid gap-3">
+        {query.data.messages.map((message) => (
+          <li
+            key={message.id}
+            className="rounded-xl border bg-background px-5 py-4"
+          >
+            <p className="wrap-anywhere whitespace-pre-wrap text-sm leading-relaxed">
+              {message.content}
+            </p>
+          </li>
+        ))}
+      </ol>
+      <form
+        className="grid gap-3 border-t pt-5"
+        onSubmit={async (event) => {
+          event.preventDefault()
+          const text = content.trim()
+          if (!text) return
+          if (attempt.current?.text !== text)
+            attempt.current = { text, id: randomId() }
+          setPending(true)
+          setError("")
+          try {
+            await researchApi.appendMessage(
+              researcher,
+              project.id,
+              conversation,
+              text,
+              attempt.current.id,
+            )
+            setContent("")
+            attempt.current = null
+            await queryClient.invalidateQueries({ queryKey: key })
+          } catch (failure) {
+            if (researchStatus(failure) === 401) onSessionExpired()
+            else setError("未能保存消息，请重试。")
+          } finally {
+            setPending(false)
+          }
+        }}
+      >
+        <label className="grid gap-2 text-sm font-medium">
+          记录研究进展
+          <textarea
+            className={researchTextArea}
+            value={content}
+            onChange={(event) => setContent(event.target.value)}
+            disabled={pending}
+            maxLength={12000}
+            required
+          />
+        </label>
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        <LoadingButton
+          type="submit"
+          className="justify-self-end"
+          loading={pending}
+          disabled={!content.trim()}
+        >
+          保存消息
+        </LoadingButton>
+      </form>
+    </div>
+  )
+}

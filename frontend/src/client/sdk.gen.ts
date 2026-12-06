@@ -2,7 +2,7 @@
 
 import { type Client, type Options as Options2, type TDataShape, urlSearchParamsBodySerializer } from './client';
 import { client } from './client.gen';
-import type { chatChatData, chatChatErrors, chatChatResponses, loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginTestTokenData, loginTestTokenResponses, usersReadUserMeData, usersReadUserMeResponses, usersUpdatePasswordMeData, usersUpdatePasswordMeErrors, usersUpdatePasswordMeResponses, usersUpdateUserMeData, usersUpdateUserMeErrors, usersUpdateUserMeResponses, utilsHealthCheckData, utilsHealthCheckResponses } from './types.gen';
+import type { chatChatData, chatChatErrors, chatChatResponses, loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginTestTokenData, loginTestTokenResponses, researchAuthCheckSessionData, researchAuthCheckSessionErrors, researchAuthCheckSessionResponses, researchAuthEnrollData, researchAuthEnrollErrors, researchAuthEnrollResponses, researchAuthLoginData, researchAuthLoginErrors, researchAuthLoginResponses, researchAuthLogoutData, researchAuthLogoutErrors, researchAuthLogoutResponses, researchProjectsAppendMessageData, researchProjectsAppendMessageErrors, researchProjectsAppendMessageResponses, researchProjectsCreateProjectData, researchProjectsCreateProjectErrors, researchProjectsCreateProjectResponses, researchProjectsListProjectsData, researchProjectsListProjectsErrors, researchProjectsListProjectsResponses, researchProjectsReadConversationData, researchProjectsReadConversationErrors, researchProjectsReadConversationResponses, researchProjectsReadProjectData, researchProjectsReadProjectErrors, researchProjectsReadProjectResponses, usersReadUserMeData, usersReadUserMeResponses, usersUpdatePasswordMeData, usersUpdatePasswordMeErrors, usersUpdatePasswordMeResponses, usersUpdateUserMeData, usersUpdateUserMeErrors, usersUpdateUserMeResponses, utilsHealthCheckData, utilsHealthCheckResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -136,6 +136,119 @@ export class UtilsService {
             responseType: 'json',
             url: '/api/v1/utils/health-check/',
             ...options
+        });
+    }
+}
+
+export class ResearchAuthService {
+    /**
+     * Check Session
+     */
+    public static authCheckSession<ThrowOnError extends boolean = true>(options?: Options<researchAuthCheckSessionData, ThrowOnError>) {
+        return (options?.client ?? client).get<researchAuthCheckSessionResponses, researchAuthCheckSessionErrors, ThrowOnError>({
+            responseType: 'json',
+            url: '/api/v1/research/session',
+            ...options
+        });
+    }
+
+    /**
+     * Enroll
+     */
+    public static authEnroll<ThrowOnError extends boolean = true>(options: Options<researchAuthEnrollData, ThrowOnError>) {
+        return (options.client ?? client).post<researchAuthEnrollResponses, researchAuthEnrollErrors, ThrowOnError>({
+            url: '/api/v1/research/enroll',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+
+    /**
+     * Login
+     */
+    public static authLogin<ThrowOnError extends boolean = true>(options: Options<researchAuthLoginData, ThrowOnError>) {
+        return (options.client ?? client).post<researchAuthLoginResponses, researchAuthLoginErrors, ThrowOnError>({
+            url: '/api/v1/research/login',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+
+    /**
+     * Logout
+     */
+    public static authLogout<ThrowOnError extends boolean = true>(options?: Options<researchAuthLogoutData, ThrowOnError>) {
+        return (options?.client ?? client).post<researchAuthLogoutResponses, researchAuthLogoutErrors, ThrowOnError>({ url: '/api/v1/research/logout', ...options });
+    }
+}
+
+export class ResearchProjectsService {
+    /**
+     * List Projects
+     */
+    public static projectsListProjects<ThrowOnError extends boolean = true>(options?: Options<researchProjectsListProjectsData, ThrowOnError>) {
+        return (options?.client ?? client).get<researchProjectsListProjectsResponses, researchProjectsListProjectsErrors, ThrowOnError>({
+            responseType: 'json',
+            url: '/api/v1/research/projects',
+            ...options
+        });
+    }
+
+    /**
+     * Create Project
+     */
+    public static projectsCreateProject<ThrowOnError extends boolean = true>(options: Options<researchProjectsCreateProjectData, ThrowOnError>) {
+        return (options.client ?? client).post<researchProjectsCreateProjectResponses, researchProjectsCreateProjectErrors, ThrowOnError>({
+            responseType: 'json',
+            url: '/api/v1/research/projects',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+
+    /**
+     * Read Project
+     */
+    public static projectsReadProject<ThrowOnError extends boolean = true>(options: Options<researchProjectsReadProjectData, ThrowOnError>) {
+        return (options.client ?? client).get<researchProjectsReadProjectResponses, researchProjectsReadProjectErrors, ThrowOnError>({
+            responseType: 'json',
+            url: '/api/v1/research/projects/{project_id}',
+            ...options
+        });
+    }
+
+    /**
+     * Read Conversation
+     */
+    public static projectsReadConversation<ThrowOnError extends boolean = true>(options: Options<researchProjectsReadConversationData, ThrowOnError>) {
+        return (options.client ?? client).get<researchProjectsReadConversationResponses, researchProjectsReadConversationErrors, ThrowOnError>({
+            responseType: 'json',
+            url: '/api/v1/research/projects/{project_id}/conversations/{conversation_id}',
+            ...options
+        });
+    }
+
+    /**
+     * Append Message
+     */
+    public static projectsAppendMessage<ThrowOnError extends boolean = true>(options: Options<researchProjectsAppendMessageData, ThrowOnError>) {
+        return (options.client ?? client).post<researchProjectsAppendMessageResponses, researchProjectsAppendMessageErrors, ThrowOnError>({
+            responseType: 'json',
+            url: '/api/v1/research/projects/{project_id}/conversations/{conversation_id}/messages',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
         });
     }
 }

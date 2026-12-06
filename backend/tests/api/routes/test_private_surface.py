@@ -19,6 +19,14 @@ def test_private_api_surface(client: TestClient) -> None:
         f"{prefix}/users/me",
         f"{prefix}/users/me/password",
         f"{prefix}/utils/health-check/",
+        f"{prefix}/research/session",
+        f"{prefix}/research/enroll",
+        f"{prefix}/research/login",
+        f"{prefix}/research/logout",
+        f"{prefix}/research/projects",
+        f"{prefix}/research/projects/{{project_id}}",
+        f"{prefix}/research/projects/{{project_id}}/conversations/{{conversation_id}}",
+        f"{prefix}/research/projects/{{project_id}}/conversations/{{conversation_id}}/messages",
     }
     assert set(paths[f"{prefix}/users/me"]) == {"get", "patch"}
 

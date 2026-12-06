@@ -1,5 +1,6 @@
 import warnings
 from typing import Literal, Self
+from urllib.parse import urlsplit
 
 from pydantic import (
     EmailStr,
@@ -24,6 +25,7 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 8
     FRONTEND_HOST: str = "http://localhost:5173"
     FASTAPI_ENV: Literal["development"] | None = None
+    RESEARCH_WORKSPACE_ONLY: bool = False
 
     PROJECT_NAME: str
     SENTRY_DSN: HttpUrl | None = None
@@ -68,6 +70,20 @@ class Settings(BaseSettings):
         self._check_default_secret(
             "FIRST_SUPERUSER_PASSWORD", self.FIRST_SUPERUSER_PASSWORD
         )
+
+        if self.RESEARCH_WORKSPACE_ONLY and self.FASTAPI_ENV != "development":
+            origin = urlsplit(self.FRONTEND_HOST)
+            if (
+                origin.scheme != "https"
+                or not origin.hostname
+                or origin.username is not None
+                or origin.path not in ("", "/")
+                or origin.query
+                or origin.fragment
+            ):
+                raise ValueError(
+                    "FRONTEND_HOST must be the exact HTTPS origin in hosted mode."
+                )
 
         return self
 

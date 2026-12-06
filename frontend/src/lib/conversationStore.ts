@@ -1,3 +1,5 @@
+import { randomId } from "./randomId"
+
 /**
  * All Conversation persistence in the browser (ADR 0002). Nothing else in the
  * UI reads or writes Conversations except through this module.
@@ -335,15 +337,6 @@ function titleFrom(content: string): string {
   return line.length > TITLE_LENGTH
     ? `${line.slice(0, TITLE_LENGTH - 1).trimEnd()}…`
     : line
-}
-
-/**
- * A random id. Not crypto.randomUUID(): that only exists on HTTPS or
- * localhost, and the app is also served over plain HTTP.
- */
-function randomId(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(16))
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")
 }
 
 /**
