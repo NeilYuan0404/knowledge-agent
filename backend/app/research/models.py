@@ -199,7 +199,9 @@ class ResearchMaterialGrant(SQLModel, table=True):
     material_id: UUID
     locators: list[str] = Field(sa_type=JSON)
     recipient: str = Field(max_length=320)
-    authorized_by: UUID = Field(foreign_key="researchaccount.user_id", ondelete="CASCADE")
+    authorized_by: UUID = Field(
+        foreign_key="researchaccount.user_id", ondelete="CASCADE"
+    )
     authorized_at: datetime = Field(
         default_factory=get_datetime_utc, sa_type=DateTime(timezone=True)
     )

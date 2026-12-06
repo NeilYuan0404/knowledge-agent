@@ -369,3 +369,71 @@ def test_material_grants_gate_exact_provider_context_and_preserve_dispatch_recei
         assert fake_provider.requests[-1]["body"]["messages"][-1]["content"].endswith(
             receipt["payload"]
         )
+
+
+def test_private_object_storage_round_trip_uses_scoped_immutable_key(
+    provision: Provision, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from io import BytesIO
+
+    from botocore.response import StreamingBody
+    from botocore.stub import Stubber
+    from pydantic import HttpUrl
+
+    from app.research.material_storage import s3_storage
+
+    monkeypatch.setattr(settings, "RESEARCH_MATERIAL_LOCAL_DIR", None)
+    monkeypatch.setattr(
+        settings, "RESEARCH_MATERIAL_S3_ENDPOINT", HttpUrl("https://s3.invalid")
+    )
+    monkeypatch.setattr(settings, "RESEARCH_MATERIAL_S3_BUCKET", "synthetic-fixture")
+    monkeypatch.setattr(settings, "RESEARCH_MATERIAL_S3_REGION", "us-east-1")
+    monkeypatch.setattr(settings, "RESEARCH_MATERIAL_S3_ACCESS_KEY", "fixture")
+    monkeypatch.setattr(settings, "RESEARCH_MATERIAL_S3_SECRET_KEY", "fixture-secret")
+    bucket, storage = s3_storage()
+    contents = b"Synthetic protocol fixture for object storage."
+    with (
+        TestClient(app, base_url=settings.FRONTEND_HOST) as browser,
+        Stubber(storage) as s3,
+    ):
+        enroll(browser, f"synthetic-{uuid4().hex}@example.com", provision)
+        project = create_project(browser, "Synthetic object storage")
+        path = f"{BASE}/projects/{project['id']}/materials"
+        from botocore.stub import ANY
+
+        s3.add_response(
+            "put_object",
+            {},
+            {
+                "Bucket": bucket,
+                "Key": ANY,
+                "Body": contents,
+                "ContentType": "application/octet-stream",
+            },
+        )
+        uploaded = browser.post(
+            path,
+            data={
+                "request_id": str(uuid4()),
+                "kind": "protocol",
+                "synthetic_only": "true",
+            },
+            files={"file": ("synthetic.txt", contents)},
+            headers=ORIGIN,
+        )
+        assert uploaded.status_code == 201
+        material_id = uploaded.json()["id"]
+        key = f"materials/{project['id']}/{material_id}"
+        s3.add_response(
+            "get_object",
+            {"Body": StreamingBody(BytesIO(contents), len(contents))},
+            {"Bucket": bucket, "Key": key},
+        )
+        assert browser.get(f"{path}/{material_id}/file").content == contents
+        s3.add_client_error(
+            "get_object",
+            service_error_code="NoSuchKey",
+            expected_params={"Bucket": bucket, "Key": key},
+        )
+        assert browser.get(f"{path}/{material_id}/file").status_code == 503
+        s3.assert_no_pending_responses()

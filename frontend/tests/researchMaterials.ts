@@ -32,7 +32,9 @@ export async function verifyMaterialWorkflow(
   await scriptReply(request, { match: objective, chunks: [reply] })
   await page.getByLabel("本次研究目标").fill(objective)
   await page.getByRole("button", { name: "开始目标" }).click()
-  await expect(page.getByRole("list", { name: "会话消息" }).getByText(reply)).toBeVisible()
+  await expect(
+    page.getByRole("list", { name: "会话消息" }).getByText(reply),
+  ).toBeVisible()
   expect(await receivedRequests(request, objective)).toHaveLength(1)
 
   const receipt = page.getByRole("group", { name: "最近发送的资料片段" })
@@ -41,7 +43,9 @@ export async function verifyMaterialWorkflow(
   await expect(receipt.getByText(excerpt, { exact: true })).toBeVisible()
   await page.getByRole("button", { name: "撤回授权" }).click()
   await expect(page.getByText("授权已撤回", { exact: true })).toBeVisible()
-  await expect(page.getByLabel("本次目标使用 synthetic-protocol.md")).toHaveCount(0)
+  await expect(
+    page.getByLabel("本次目标使用 synthetic-protocol.md"),
+  ).toHaveCount(0)
   await page.reload()
   await expect(page.getByText("授权已撤回", { exact: true })).toBeVisible()
   await expect(receipt).toBeVisible()

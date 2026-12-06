@@ -79,7 +79,8 @@ def list_material_grants(
         select(ResearchMaterialGrant)
         .where(ResearchMaterialGrant.destination_project_id == project_id)
         .order_by(
-            col(ResearchMaterialGrant.authorized_at).desc(), ResearchMaterialGrant.id
+            col(ResearchMaterialGrant.authorized_at).desc(),
+            col(ResearchMaterialGrant.id),
         )
     )
     return GrantsView(

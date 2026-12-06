@@ -16,7 +16,9 @@ export async function exerciseLiteratureSearch(page: Page) {
 
   const failed = "TITLE_ABS:synthetic-unavailable-fixture"
   await search("合成文献服务故障情境", failed)
-  await expect(page.getByText("Europe PMC 暂时无法完成检索。")).toBeVisible()
+  await expect(
+    page.getByText("Europe PMC 暂时无法完成检索。", { exact: true }),
+  ).toBeVisible()
   await expect(results.getByText(failed, { exact: false })).toBeVisible()
 
   const query = "TITLE_ABS:synthetic-access-fixture"

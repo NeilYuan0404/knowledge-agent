@@ -1,13 +1,13 @@
 """Resolve origins against the Project's current Materials and literature."""
 
-from importlib import import_module
-from types import ModuleType
 from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, StringConstraints
 from sqlmodel import Session
+
+from app.research import literature, material_records, materials
 
 SourceKind = Literal["material", "literature"]
 Locator = Annotated[
@@ -38,49 +38,34 @@ class SourceOption(BaseModel):
     access_level: str
 
 
-def source_module(name: str) -> ModuleType | None:
-    # Material and literature lookups arrive from their separately merged slices.
-    module = f"app.research.{name}"
-    try:
-        return import_module(module)
-    except ModuleNotFoundError as error:
-        if error.name != module:
-            raise
-        return None
-
-
 def available_sources(
     session: Session, researcher: UUID, project_id: UUID
 ) -> list[SourceOption]:
     options: list[SourceOption] = []
-    materials = source_module("materials")
-    if materials:
-        options.extend(
-            SourceOption(
-                kind="material",
-                source_id=material.id,
-                title=material.filename,
-                locators=[excerpt.locator for excerpt in material.excerpts],
-                access_level=material.status,
-            )
-            for material in materials.list_materials(project_id, session, researcher)
-            if material.excerpts
+    options.extend(
+        SourceOption(
+            kind="material",
+            source_id=material.id,
+            title=material.filename,
+            locators=[excerpt.locator for excerpt in material.excerpts],
+            access_level=material.status,
         )
-    literature = source_module("literature")
-    if literature:
-        options.extend(
-            SourceOption(
-                kind="literature",
-                source_id=source.id,
-                title=source.title,
-                locators=source.locators,
-                access_level=source.access_level,
-            )
-            for search in literature.list_literature_searches(
-                project_id, session, researcher
-            )
-            for source in search.sources
+        for material in materials.list_materials(project_id, session, researcher)
+        if material.excerpts
+    )
+    options.extend(
+        SourceOption(
+            kind="literature",
+            source_id=source.id,
+            title=source.title,
+            locators=source.locators,
+            access_level=source.access_level,
         )
+        for search in literature.list_literature_searches(
+            project_id, session, researcher
+        )
+        for source in search.sources
+    )
     return options
 
 
@@ -88,10 +73,7 @@ def resolve_source(
     session: Session, researcher: UUID, project_id: UUID, origin: SourceOrigin
 ) -> SourceView:
     if origin.kind == "material":
-        materials = source_module("material_records")
-        if materials is None:
-            raise HTTPException(404, "Material Source not found")
-        material = materials.find_material(
+        material = material_records.find_material(
             session, researcher, project_id, origin.source_id
         )
         if material is None:
@@ -106,9 +88,6 @@ def resolve_source(
                 )
         raise HTTPException(422, "Select an inspected location within this Material")
 
-    literature = source_module("literature")
-    if literature is None:
-        raise HTTPException(404, "Literature Source not found")
     source = literature.require_literature_source(session, project_id, origin.source_id)
     if origin.locator is not None and origin.locator not in source.locators:
         raise HTTPException(422, "Select an inspected location within this Source")
