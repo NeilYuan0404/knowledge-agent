@@ -25,18 +25,13 @@ def issue_invitation(account: ResearchAccount) -> str:
     return token
 
 
-def researcher_for_update(
-    session: Session, email: str
-) -> tuple[ResearchAccount, User] | None:
-    account = session.exec(
+def account_for_update(session: Session, email: str) -> ResearchAccount | None:
+    return session.exec(
         select(ResearchAccount)
         .join(User)
         .where(User.email == email, col(User.is_superuser).is_(False))
         .with_for_update(of=ResearchAccount)
     ).first()
-    if account is None:
-        return None
-    return account, session.get_one(User, account.user_id)
 
 
 def revoke_sessions(session: Session, user_id: UUID) -> None:

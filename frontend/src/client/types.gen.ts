@@ -529,6 +529,12 @@ export type researchAuthLoginResponse = researchAuthLoginResponses[keyof researc
 
 export type researchAuthLogoutData = {
     body?: never;
+    headers?: {
+        /**
+         * X-Researcher-Id
+         */
+        'x-researcher-id'?: string | null;
+    };
     path?: never;
     query?: never;
     url: '/api/v1/research/logout';

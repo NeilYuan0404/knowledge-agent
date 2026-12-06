@@ -14,7 +14,7 @@ from app.models import User, get_datetime_utc
 from app.research.accounts import (
     SESSION_COOKIE,
     SESSION_LIFETIME,
-    researcher_for_update,
+    account_for_update,
     secret_digest,
 )
 from app.research.models import ResearchAccount, ResearchSession
@@ -104,8 +104,8 @@ def enroll(body: Enrollment, session: SessionDep) -> None:
 
 @router.post("/login", status_code=204, dependencies=[SameOrigin])
 def login(body: Login, session: SessionDep, response: Response) -> None:
-    researcher = researcher_for_update(session, body.email)
-    user = researcher[1] if researcher else None
+    account = account_for_update(session, body.email)
+    user = session.get_one(User, account.user_id) if account else None
     verified, new_hash = verify_password(
         body.password.get_secret_value(),
         user.hashed_password if user else crud.DUMMY_HASH,
@@ -144,7 +144,10 @@ def login(body: Login, session: SessionDep, response: Response) -> None:
 
 @router.post("/logout", status_code=204, dependencies=[SameOrigin])
 def logout(
-    session: SessionDep, response: Response, token: SessionCookie = None
+    session: SessionDep,
+    response: Response,
+    _researcher: ResearcherId,
+    token: SessionCookie = None,
 ) -> None:
     if token:
         session.exec(
@@ -153,4 +156,10 @@ def logout(
             )
         )
         session.commit()
-    response.delete_cookie(SESSION_COOKIE, path=f"{settings.API_V1_STR}/research")
+    response.delete_cookie(
+        SESSION_COOKIE,
+        path=f"{settings.API_V1_STR}/research",
+        httponly=True,
+        secure=settings.FASTAPI_ENV != "development",
+        samesite="strict",
+    )

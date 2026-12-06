@@ -1,5 +1,7 @@
+import os
 import subprocess
 import sys
+from pathlib import Path
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
@@ -87,6 +89,8 @@ def test_projects_and_conversations_are_private_and_persist_across_sessions() ->
             ).status_code
             == 401
         )
+        assert other.post(f"{BASE}/logout", headers=stale_headers).status_code == 401
+        assert other.get(f"{BASE}/session").status_code == 200
         first = create_project(owner, "Synthetic study A")
         second = create_project(owner, "Synthetic study B")
         foreign = create_project(other, "Synthetic study C")
@@ -182,6 +186,8 @@ def test_operator_reset_revokes_sessions_and_preserves_projects() -> None:
             browser.post(f"{BASE}/login", json=credentials, headers=ORIGIN).status_code
             == 401
         )
+        # The old cookie is still installed after enrollment activates the account.
+        assert browser.get(path).status_code == 401
         assert (
             browser.post(
                 f"{BASE}/login",
@@ -195,3 +201,40 @@ def test_operator_reset_revokes_sessions_and_preserves_projects() -> None:
         )
         provision("disable", email)
         assert browser.get(path).status_code == 401
+
+
+def test_hosted_mode_starts_with_only_the_research_workspace(tmp_path: Path) -> None:
+    env = {
+        **os.environ,
+        "PYTHONPATH": str(Path(__file__).resolve().parents[3]),
+        "RESEARCH_WORKSPACE_ONLY": "true",
+        "FRONTEND_HOST": "https://research.example.com",
+        "PROJECT_NAME": "Research OS test",
+        "DATABASE_URL": str(settings.DATABASE_URL),
+        "SECRET_KEY": "synthetic-hosted-settings-secret-only",
+        "FIRST_SUPERUSER": "unused-operator@example.com",
+        "FIRST_SUPERUSER_PASSWORD": "synthetic-unused-password",
+    }
+    env.pop("FASTAPI_ENV", None)
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            """
+from fastapi.testclient import TestClient
+from app.main import app
+
+with TestClient(app, base_url="https://research.example.com") as client:
+    home = client.get("/", follow_redirects=False)
+    assert home.status_code == 307 and home.headers["location"] == "/workspace"
+    paths = client.get("/api/v1/openapi.json").json()["paths"]
+    assert "/api/v1/research/projects" in paths
+    assert "/api/v1/chat/" not in paths
+    assert "/api/v1/users/me" not in paths
+    assert "/api/v1/login/access-token" not in paths
+""",
+        ],
+        env=env,
+        cwd=tmp_path,
+        check=True,
+    )

@@ -54,6 +54,10 @@ test("two invited Researchers switch private Projects and reopen a saved Convers
   const first = await browser.newContext({ baseURL, storageState: undefined })
   const second = await browser.newContext({ baseURL, storageState: undefined })
   const fresh = await browser.newContext({ baseURL, storageState: undefined })
+  const freshOther = await browser.newContext({
+    baseURL,
+    storageState: undefined,
+  })
   try {
     const owner = await first.newPage()
     await enroll(owner, a)
@@ -73,6 +77,10 @@ test("two invited Researchers switch private Projects and reopen a saved Convers
     await createProject(other, "合成研究丁", "哪个模拟变量需要检查？")
     await other.getByRole("link", { name: "合成研究丙" }).click()
     await expect(other.getByText("如何复核模拟结果？")).toBeVisible()
+    const otherUrl = other.url()
+    await other.getByLabel("记录研究进展").fill("已复核第一份模拟结果。")
+    await other.getByRole("button", { name: "保存消息" }).click()
+    await expect(other.getByText("已复核第一份模拟结果。")).toBeVisible()
     await expect(other.getByRole("link", { name: "合成研究甲" })).toHaveCount(0)
     await other.goto(savedUrl)
     await expect(other.getByRole("alert")).toHaveText("无法打开此会话。")
@@ -93,7 +101,21 @@ test("two invited Researchers switch private Projects and reopen a saved Convers
     await expect(
       reopened.getByText("已记录合成研究的第一个问题。"),
     ).toBeVisible()
+    const otherReopened = await freshOther.newPage()
+    await otherReopened.goto(otherUrl)
+    await signIn(otherReopened, b.email)
+    await expect(
+      otherReopened.getByRole("heading", { name: "合成研究丙" }),
+    ).toBeVisible()
+    await expect(
+      otherReopened.getByText("已复核第一份模拟结果。"),
+    ).toBeVisible()
   } finally {
-    await Promise.all([first.close(), second.close(), fresh.close()])
+    await Promise.all([
+      first.close(),
+      second.close(),
+      fresh.close(),
+      freshOther.close(),
+    ])
   }
 })

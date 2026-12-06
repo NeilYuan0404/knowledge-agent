@@ -60,7 +60,7 @@ async def validate_request(request: Request, exc: RequestValidationError) -> Res
 
 if settings.RESEARCH_WORKSPACE_ONLY:
 
-    @app.get("/", include_in_schema=False)
+    @app.get("/", include_in_schema=False, tags=["research"])
     def workspace_home() -> RedirectResponse:
         return RedirectResponse("/workspace")
 

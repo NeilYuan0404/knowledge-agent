@@ -13,7 +13,7 @@ fi
 staged=$(mktemp -d "$RESEARCH_RESTORE_SCRATCH/research-restore.XXXXXXXX")
 trap 'rm -rf -- "$staged"' EXIT
 
-# Authenticate the encrypted archive before making any database changes.
+# Verify the encrypted archive's integrity before making any database changes.
 gpg --batch --decrypt --output "$staged/database.dump" -- "$1"
 if [[ $(psql --no-password -XAt -c "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'") != 0 ]]; then
     echo "Restore requires an empty database." >&2
