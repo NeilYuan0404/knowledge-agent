@@ -57,7 +57,7 @@ def pdf_sections(contents: bytes) -> ParseResult:
         "ZLIB_MAX_OUTPUT_LENGTH",
         "MAX_DECLARED_STREAM_LENGTH",
         "MAX_ARRAY_BASED_STREAM_OUTPUT_LENGTH",
-        "FLATE_MAX_BUFFER_SIZE",
+        "FLATE_MAX_BUFFER_SIZE",  # typos:ignore
     ):
         setattr(filters, name, 8 * 1024 * 1024)
     filters.JBIG2DEC_BINARY = None
