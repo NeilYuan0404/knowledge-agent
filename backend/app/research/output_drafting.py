@@ -5,8 +5,8 @@ import re
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
-from pydantic import Field
-from sqlmodel import Session, select
+from pydantic import Field, JsonValue, StrictBool
+from sqlmodel import Session, col, select
 
 from app.model_provider import ProviderError
 from app.research.literature import require_literature_source
@@ -45,7 +45,7 @@ class LiteratureSelection(ObjectiveOptions):
 class OutputDraftOptions(ObjectiveOptions):
     output_id: UUID
     expected_revision: UUID
-    include_current_text: bool = False
+    include_current_text: StrictBool = False
     material_selections: list[MaterialSelection] = Field(
         default_factory=list, max_length=6
     )
@@ -98,7 +98,13 @@ def prepare_draft(session: Session, context: ObjectiveContext) -> ModelInput:
             "consequential_choice", "成果已有更新。请停止并从当前版本发起新提议。"
         )
 
-    request = context.follow_up or context.content
+    request = context.content
+    if context.follow_up:
+        request = (
+            f"{request}\n\nResearcher's follow-up:\n{context.follow_up}"
+            if len(request.encode()) <= 1200
+            else context.follow_up
+        )
     if options.include_current_text and current.content:
         material = {
             (str(selection.origin_project_id), str(selection.material_id), locator)
@@ -181,7 +187,7 @@ def commit_draft(
         return
     content = str(result.value)
     markers = set(CITATION_MARKER.findall(content))
-    citations = []
+    citations: list[dict[str, JsonValue]] = []
     excerpts = session.exec(
         select(ResearchModelMaterialExcerpt)
         .join(ResearchModelAttempt)
@@ -190,7 +196,7 @@ def commit_draft(
             ResearchModelAttempt.objective_id == context.objective_id,
             ResearchModelAttempt.step == "draft",
         )
-        .order_by(ResearchModelMaterialExcerpt.position)
+        .order_by(col(ResearchModelMaterialExcerpt.position))
     )
     for item in excerpts:
         label = f"M{item.position + 1}"
@@ -204,16 +210,16 @@ def commit_draft(
                     "locator": item.locator,
                 }
             )
-    for index, item in enumerate(options.literature_selections, 1):
+    for index, selection in enumerate(options.literature_selections, 1):
         label = f"L{index}"
         if label in markers:
             citations.append(
                 {
                     "kind": "literature",
                     "label": label,
-                    "source_id": str(item.source_id),
+                    "source_id": str(selection.source_id),
                     "origin_project_id": str(context.project_id),
-                    "locator": item.locator,
+                    "locator": selection.locator,
                 }
             )
     session.add(

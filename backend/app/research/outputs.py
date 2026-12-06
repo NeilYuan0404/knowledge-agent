@@ -176,7 +176,7 @@ def list_outputs(
         for output in session.exec(
             select(ResearchOutput)
             .where(ResearchOutput.project_id == project_id)
-            .order_by(col(ResearchOutput.created_at).desc(), ResearchOutput.id)
+            .order_by(col(ResearchOutput.created_at).desc(), col(ResearchOutput.id))
         )
     ]
 

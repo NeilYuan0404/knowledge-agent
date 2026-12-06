@@ -1,5 +1,7 @@
+from pathlib import Path
 from uuid import uuid4
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import settings
@@ -151,3 +153,114 @@ def test_generated_r_is_a_proposal_and_review_tracks_exact_revision(
         draft = browser.get(path).json()
         assert draft["current"]["id"] == restored["id"]
         assert draft["accepted_revision_id"] == applied["id"]
+
+
+def test_output_cites_dispatched_aggregates_and_leaves_competing_edit_intact(
+    provision: Provision,
+    fake_provider: FakeProviderState,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.setattr(settings, "RESEARCH_MATERIAL_LOCAL_DIR", tmp_path)
+    prompt = "Summarize the supplied synthetic count"
+    content = "第 30 天的匿名记录共有 12 条。[M1] 其他结果尚未提供。[M99]"
+    fake_provider.scripts.append(
+        Script(match=prompt, chunks=[content], delay_seconds=0.6)
+    )
+    with TestClient(app, base_url=settings.FRONTEND_HOST) as browser:
+        enroll(browser, f"output-{uuid4().hex}@example.com", provision)
+        project = create_project(browser, "Synthetic aggregate review")
+        other = create_project(browser, "Separate project")
+        project_url = f"{BASE}/projects/{project['id']}"
+        outputs = f"{project_url}/outputs"
+        created = browser.post(
+            outputs,
+            json={"kind": "analysis_plan", "request_id": str(uuid4())},
+            headers=ORIGIN,
+        ).json()
+        path = f"{outputs}/{created['id']}"
+        assert (
+            browser.get(
+                f"{BASE}/projects/{other['id']}/outputs/{created['id']}"
+            ).status_code
+            == 404
+        )
+        base = created["current"]["id"]
+        aggregate = "Follow-up at day 30.\n合成汇总：共有 12 条匿名记录。\n"
+        material = browser.post(
+            f"{project_url}/materials",
+            files={"file": ("aggregate.md", aggregate.encode(), "text/markdown")},
+            data={
+                "request_id": str(uuid4()),
+                "kind": "aggregate",
+                "synthetic_only": "true",
+            },
+            headers=ORIGIN,
+        )
+        assert material.status_code == 201, material.text
+        selection = {
+            "origin_project_id": project["id"],
+            "material_id": material.json()["id"],
+            "locators": ["lines:1-2"],
+        }
+        grants = f"{project_url}/material-grants"
+        grant = browser.post(
+            grants,
+            json={
+                **selection,
+                "request_id": str(uuid4()),
+                "recipient": browser.get(grants).json()["recipient"],
+            },
+            headers=ORIGIN,
+        )
+        assert grant.status_code == 201, grant.text
+        objectives = f"{conversation_path(project)}/objectives"
+        started = browser.post(
+            objectives,
+            json={
+                "request_id": str(uuid4()),
+                "kind": "draft_output",
+                "content": prompt,
+                "options": {
+                    "output_id": created["id"],
+                    "expected_revision": base,
+                    "material_selections": [selection],
+                },
+            },
+            headers=ORIGIN,
+        )
+        assert started.status_code == 202, started.text
+        status = f"{objectives}/{started.json()['id']}"
+        wait_for_objective(browser, status, "running")
+        edit = browser.post(
+            f"{path}/edits",
+            json={
+                "request_id": str(uuid4()),
+                "expected_revision": base,
+                "content": "独立的研究者修改",
+            },
+            headers=ORIGIN,
+        )
+        assert edit.status_code == 201, edit.text
+        wait_for_objective(browser, status, "completed")
+        view = browser.get(path).json()
+        assert view["current"]["content"] == "独立的研究者修改"
+        proposal = next(
+            item for item in view["revisions"] if item["kind"] == "proposal"
+        )
+        assert proposal["content"] == content
+        assert proposal["citations"][0]["excerpt"] == aggregate
+        assert proposal["citations"][0]["source_id"] == selection["material_id"]
+        assert proposal["unresolved_citations"] == ["M99"]
+        assert (
+            browser.post(
+                f"{path}/applications",
+                json={
+                    "request_id": str(uuid4()),
+                    "expected_revision": edit.json()["id"],
+                    "revision_id": proposal["id"],
+                },
+                headers=ORIGIN,
+            ).status_code
+            == 409
+        )

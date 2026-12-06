@@ -134,7 +134,8 @@ export function OutputDraftForm({
         </label>
       )}
       <p className="text-xs text-muted-foreground">
-        在资料区选择授权片段。当前已选 {materialSelections.length} 项资料授权。
+        仅使用合成内容。请在资料区选择授权片段。当前已选{" "}
+        {materialSelections.length} 项资料授权。
       </p>
       {context.literatureSources.length > 0 && (
         <details className="rounded-md border p-2">

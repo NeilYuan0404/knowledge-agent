@@ -99,20 +99,46 @@ function CompareText({
   baseLabel?: string
   proposalLabel?: string
 }) {
+  const before = base.split("\n")
+  const after = proposed.split("\n")
+  const sharedLength = Math.min(before.length, after.length)
+  let start = 0
+  while (start < sharedLength && before[start] === after[start]) start += 1
+  let end = 0
+  while (
+    end < sharedLength - start &&
+    before.at(-end - 1) === after.at(-end - 1)
+  )
+    end += 1
+
   return (
     <div className="grid gap-2 2xl:grid-cols-2">
-      <section aria-label={baseLabel} className="min-w-0 space-y-1">
-        <h4 className="text-xs font-medium">{baseLabel}</h4>
-        <pre className="max-h-52 overflow-auto rounded-md bg-muted p-2 text-xs wrap-anywhere whitespace-pre-wrap">
-          {base}
-        </pre>
-      </section>
-      <section aria-label={proposalLabel} className="min-w-0 space-y-1">
-        <h4 className="text-xs font-medium">{proposalLabel}</h4>
-        <pre className="max-h-52 overflow-auto rounded-md bg-muted p-2 text-xs wrap-anywhere whitespace-pre-wrap">
-          {proposed}
-        </pre>
-      </section>
+      {[
+        {
+          label: baseLabel,
+          lines: before,
+          color: "bg-red-100 dark:bg-red-950",
+        },
+        {
+          label: proposalLabel,
+          lines: after,
+          color: "bg-green-100 dark:bg-green-950",
+        },
+      ].map(({ label, lines, color }) => (
+        <section key={label} aria-label={label} className="min-w-0 space-y-1">
+          <h4 className="text-xs font-medium">{label}</h4>
+          <pre className="max-h-52 overflow-auto rounded-md bg-muted p-2 text-xs wrap-anywhere whitespace-pre-wrap">
+            {lines
+              .slice(0, start)
+              .concat(start ? [""] : [])
+              .join("\n")}
+            <mark className={`text-inherit ${color}`}>
+              {lines.slice(start, lines.length - end).join("\n")}
+            </mark>
+            {end > 0 ? `\n${lines.slice(-end).join("\n")}` : ""}
+          </pre>
+        </section>
+      ))}
     </div>
   )
 }
@@ -198,8 +224,12 @@ function OutputEditor({
     } catch (failure) {
       const current = changedRevision(failure)
       if (researchStatus(failure) === 401) onSessionExpired()
-      else if (current) setConflict(current)
-      else setSaveError(true)
+      else if (current) {
+        setConflict(current)
+        void queryClient.invalidateQueries({
+          queryKey: outputQueryKey(researcher, projectId),
+        })
+      } else setSaveError(true)
     } finally {
       setSaving(false)
     }
@@ -571,10 +601,10 @@ export function OutputPanel(context: DraftContext) {
 
   return (
     <section
-      aria-labelledby="output-title"
+      aria-labelledby="output-editor-title"
       className="grid min-w-0 content-start gap-4 rounded-xl border bg-background p-4"
     >
-      <h2 id="output-title" className="text-base font-semibold">
+      <h2 id="output-editor-title" className="text-base font-semibold">
         成果编辑器
       </h2>
       {list.isPending && (

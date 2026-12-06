@@ -7,6 +7,7 @@ export async function verifyOutputWorkflow(
   request: APIRequestContext,
 ) {
   const editor = page.getByRole("region", { name: "成果编辑器" })
+  await expect(editor.getByLabel("成果名称")).toBeVisible()
   await editor.getByLabel("成果名称").fill("合成分析计划")
   await editor.getByLabel("成果类型").selectOption("analysis_plan")
   await editor.getByLabel("成果语言").fill("English")

@@ -106,7 +106,7 @@ test("two invited Researchers switch private Projects and reopen a saved Convers
   baseURL,
   request,
 }) => {
-  test.setTimeout(90_000)
+  test.setTimeout(60_000)
   const a = invite("A")
   const b = invite("B")
   const first = await browser.newContext({ baseURL, storageState: undefined })
