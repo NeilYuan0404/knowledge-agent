@@ -29,8 +29,42 @@ export async function verifyOutputWorkflow(
   await editor.getByRole("button", { name: "应用提议" }).click()
   await expect(text).toHaveValue(response)
 
-  await text.fill("# Analysis\nUse the reviewed synthetic cohort.")
+  const approval = editor.getByLabel("我授权将当前草稿正文发送给模型")
+  await approval.check()
+
+  const updated = "# Analysis\nUse the reviewed synthetic cohort."
+  const saves = "**/outputs/*/edits"
+  const outputReads = /\/outputs(?:\/[0-9a-f-]+)?$/
+  const conversationRead = /\/conversations\/[0-9a-f-]+$/
+  await page.route(saves, (route) => route.fulfill({ status: 503 }))
+  await text.fill(updated)
+  await expect(editor.getByRole("status")).toHaveText("草稿尚未保存")
+
+  await page.route(outputReads, (route) => route.fulfill({ status: 503 }))
+  await page.bringToFront()
+  await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")))
+  await expect(
+    editor.getByRole("button", { name: "重新加载成果" }),
+  ).toBeVisible()
+  await expect(text).toHaveValue(updated)
+  await page.unroute(outputReads)
+  await editor.getByRole("button", { name: "重新加载成果" }).click()
+  await expect(
+    editor.getByRole("button", { name: "重新加载成果" }),
+  ).toHaveCount(0)
+
+  await page.route(conversationRead, (route) => route.fulfill({ status: 503 }))
+  await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")))
+  await expect(page.getByText("暂时无法刷新会话。")).toBeVisible()
+  await expect(text).toHaveValue(updated)
+  await page.unroute(conversationRead)
+  await page.getByRole("button", { name: "重试刷新" }).click()
+  await expect(page.getByText("暂时无法刷新会话。")).toHaveCount(0)
+
+  await page.unroute(saves)
+  await editor.getByRole("button", { name: "重试保存" }).click()
   await expect(editor.getByRole("status")).toHaveText("草稿已保存")
+  await expect(approval).not.toBeChecked()
   await editor.getByLabel("我已审阅此版本").check()
   await editor.getByRole("button", { name: "接受此版本" }).click()
   await expect(editor.getByText("已接受版本 4")).toBeVisible()

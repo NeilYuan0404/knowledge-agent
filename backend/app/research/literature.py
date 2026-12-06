@@ -15,6 +15,7 @@ from app.research.models import (
     ResearchLiteratureSearch,
     ResearchLiteratureSource,
     ResearchMessage,
+    ResearchObjective,
 )
 from app.research.objective_steps import (
     ObjectiveContext,
@@ -57,6 +58,7 @@ class LiteratureSearchView(SearchReceipt):
     id: UUID
     objective_id: UUID
     message_id: int
+    question: str
     sources: list[LiteratureSourceView]
 
 
@@ -171,7 +173,12 @@ def list_literature_searches(
 ) -> list[LiteratureSearchView]:
     read_project(project_id, session, researcher)
     searches = session.exec(
-        select(ResearchLiteratureSearch)
+        select(ResearchLiteratureSearch, ResearchObjective.content)
+        .join(
+            ResearchObjective,
+            (col(ResearchObjective.project_id) == ResearchLiteratureSearch.project_id)
+            & (col(ResearchObjective.id) == ResearchLiteratureSearch.objective_id),
+        )
         .where(ResearchLiteratureSearch.project_id == project_id)
         .order_by(
             col(ResearchLiteratureSearch.searched_at), col(ResearchLiteratureSearch.id)
@@ -192,10 +199,11 @@ def list_literature_searches(
                 "id": search.id,
                 "objective_id": search.objective_id,
                 "message_id": search.message_id,
+                "question": question,
                 "sources": sources_by_search.get(search.id, []),
             }
         )
-        for search in searches
+        for search, question in searches
     ]
 
 

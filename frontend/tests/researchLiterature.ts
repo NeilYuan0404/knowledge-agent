@@ -24,6 +24,15 @@ export async function exerciseLiteratureSearch(page: Page) {
   const query = "TITLE_ABS:synthetic-access-fixture"
   await search("复核合成来源的正文位置", query)
   const receipt = results.filter({ hasText: query })
+  await expect(
+    receipt.getByText("研究问题 · 复核合成来源的正文位置"),
+  ).toBeVisible()
+  await expect(
+    receipt.getByRole("heading", { name: "可核对的证据" }),
+  ).toBeVisible()
+  await expect(
+    receipt.getByRole("heading", { name: "推断与不确定性" }),
+  ).toBeVisible()
   await expect(receipt.getByText("已查阅全文片段")).toBeVisible()
   await expect(receipt.getByText("来源原文 · Results")).toBeVisible()
   await expect(

@@ -61,7 +61,7 @@ export function ConversationPanel({
   const missing = researchStatus(query.error) === 404
 
   if (query.isPending) return <p role="status">正在加载会话…</p>
-  if (query.error) {
+  if (!query.data || missing) {
     return (
       <div className="grid justify-items-start gap-3">
         <p role="alert">
@@ -87,6 +87,16 @@ export function ConversationPanel({
             项目会话
           </h2>
         </div>
+        {query.error && (
+          <div className="grid justify-items-start gap-2">
+            <p role="alert" className="text-sm text-destructive">
+              暂时无法刷新会话。
+            </p>
+            <Button variant="outline" onClick={() => query.refetch()}>
+              重试刷新
+            </Button>
+          </div>
+        )}
         {literature.error && (
           <p role="alert" className="text-sm text-destructive">
             暂时无法加载文献检索记录。
