@@ -53,6 +53,7 @@ select = [
     "UP",  # pyupgrade
     "ARG001", # unused arguments in functions
     "T201",   # print statements are not allowed
+    "A005",   # a module named like a standard-library module shadows it
 ]
 ignore = [
     "E501",  # line too long, handled by black
@@ -60,6 +61,11 @@ ignore = [
     "W191",  # indentation contains tabs
     "B904",  # Allow raising exceptions without from e, for HTTPException
 ]
+
+[tool.ruff.lint.flake8-builtins]
+# Check modules inside packages too: running a script from app/research/ put
+# that folder first on sys.path, so its operator.py replaced the stdlib's.
+strict-checking = true
 
 [tool.ruff.lint.pyupgrade]
 # Preserve types, even if a file imports `from __future__ import annotations`.

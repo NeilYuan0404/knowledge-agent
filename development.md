@@ -52,6 +52,10 @@ bun run build
 
 The build is written to `backend/app/frontend` and served by FastAPI at <http://localhost:8000>. Rebuild the frontend after making frontend changes.
 
+## A Second Checkout
+
+To run another branch beside this one, create a git worktree, then run `scripts/worktree-setup.sh <worktree-path> <database-name>`. It gives the worktree its own `.env` and database, installs its dependencies, builds the frontend the backend serves, and migrates the database. The backend reads `DATABASE_URL`, not `POSTGRES_DB`.
+
 ## Full Stack with Docker Compose
 
 To run the backend and built frontend in Docker Compose:

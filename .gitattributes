@@ -1,2 +1,6 @@
 * text=auto
 *.sh text eol=lf
+# Generated: GitHub collapses these in pull request diffs.
+frontend/src/client/**/*.gen.ts linguist-generated
+uv.lock linguist-generated
+bun.lock linguist-generated

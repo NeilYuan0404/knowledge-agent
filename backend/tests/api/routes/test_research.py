@@ -15,7 +15,7 @@ from app.core.config import settings
 from app.core.db import engine
 from app.main import app
 from app.models import User
-from app.research import operator
+from app.research import operator_cli
 from app.research.models import ResearchObjective
 from tests.fake_provider import FakeProviderState, Script
 
@@ -36,8 +36,8 @@ def provision(
     def run(action: str, email: str) -> str:
         researchers.add(email)
         with monkeypatch.context() as cli:
-            cli.setattr(sys, "argv", ["app.research.operator", action, email])
-            operator.main()
+            cli.setattr(sys, "argv", ["app.research.operator_cli", action, email])
+            operator_cli.main()
         return capsys.readouterr().out.strip()
 
     yield run
@@ -251,7 +251,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session, col, delete
 from app.main import app
-from app.research import operator
+from app.research import operator_cli
 
 with TestClient(app, base_url="https://research.example.com") as client:
     home = client.get("/", follow_redirects=False)
