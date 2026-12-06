@@ -315,3 +315,47 @@ class ResearchMemoryProposal(SQLModel, table=True):
     created_at: datetime = Field(
         default_factory=get_datetime_utc, sa_type=DateTime(timezone=True)
     )
+
+
+OutputKind = Literal["protocol", "analysis_plan", "r_script"]
+OutputRevisionKind = Literal["researcher", "proposal", "applied", "restored"]
+
+
+class ResearchOutput(SQLModel, table=True):
+    __table_args__ = (UniqueConstraint("project_id", "request_id"),)
+
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    project_id: UUID = Field(
+        foreign_key="researchproject.id", ondelete="CASCADE", index=True
+    )
+    request_id: UUID
+    kind: OutputKind = Field(sa_type=String(24))
+    title: str = Field(max_length=160)
+    language: str = Field(max_length=80)
+    created_at: datetime = Field(
+        default_factory=get_datetime_utc, sa_type=DateTime(timezone=True)
+    )
+
+
+class ResearchOutputRevision(SQLModel, table=True):
+    __table_args__ = (
+        UniqueConstraint("output_id", "request_id"),
+        UniqueConstraint("output_id", "number"),
+        UniqueConstraint("output_id", "review_request_id"),
+    )
+
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    output_id: UUID = Field(foreign_key="researchoutput.id", ondelete="CASCADE")
+    number: int
+    request_id: UUID
+    kind: OutputRevisionKind = Field(sa_type=String(16))
+    base_id: UUID | None = None
+    source_revision_id: UUID | None = None
+    content: str
+    citations: list[dict[str, JsonValue]] = Field(default_factory=list, sa_type=JSON)
+    created_at: datetime = Field(
+        default_factory=get_datetime_utc, sa_type=DateTime(timezone=True)
+    )
+    review_request_id: UUID | None = None
+    reviewed_by: UUID | None = None
+    reviewed_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))

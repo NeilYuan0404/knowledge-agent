@@ -15,6 +15,7 @@ def test_private_api_surface(client: TestClient) -> None:
     project = f"{prefix}/research/projects/{{project_id}}"
     conversation = f"{project}/conversations/{{conversation_id}}"
     objectives = f"{conversation}/objectives"
+    output = f"{project}/outputs/{{output_id}}"
     assert set(paths) == {
         f"{prefix}/chat/",
         f"{prefix}/login/access-token",
@@ -46,6 +47,12 @@ def test_private_api_surface(client: TestClient) -> None:
         f"{project}/memory",
         f"{project}/memory/proposals",
         f"{project}/memory/confirmations",
+        f"{project}/outputs",
+        output,
+        f"{output}/edits",
+        f"{output}/applications",
+        f"{output}/restorations",
+        f"{output}/reviews",
     }
     assert set(paths[f"{prefix}/users/me"]) == {"get", "patch"}
 

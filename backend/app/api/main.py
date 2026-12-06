@@ -10,6 +10,7 @@ from app.research import (
     materials,
     memory,
     objectives,
+    outputs,
     projects,
 )
 
@@ -29,4 +30,5 @@ research_router.include_router(material_receipts.router)
 research_router.include_router(objectives.router)
 research_router.include_router(literature.router)
 research_router.include_router(memory.router)
+research_router.include_router(outputs.router)
 api_router.include_router(research_router)
