@@ -107,7 +107,7 @@ function CompareText({
   let end = 0
   while (
     end < sharedLength - start &&
-    before.at(-end - 1) === after.at(-end - 1)
+    before[before.length - end - 1] === after[after.length - end - 1]
   )
     end += 1
 
