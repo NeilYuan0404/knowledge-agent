@@ -193,6 +193,16 @@ export type ConversationView = {
 };
 
 /**
+ * DiscussionOptions
+ */
+export type DiscussionOptions = {
+    /**
+     * Material Selections
+     */
+    material_selections?: Array<MaterialSelection>;
+};
+
+/**
  * DispatchExcerptView
  */
 export type DispatchExcerptView = {
@@ -395,6 +405,10 @@ export type LiteratureSearchView = {
      */
     message_id: number;
     /**
+     * Question
+     */
+    question: string;
+    /**
      * Sources
      */
     sources: Array<LiteratureSourceView>;
@@ -550,6 +564,24 @@ export type MaterialExcerpt = {
      * Outbound Eligible
      */
     outbound_eligible?: boolean;
+};
+
+/**
+ * MaterialSelection
+ */
+export type MaterialSelection = {
+    /**
+     * Origin Project Id
+     */
+    origin_project_id: string;
+    /**
+     * Material Id
+     */
+    material_id: string;
+    /**
+     * Locators
+     */
+    locators: Array<string>;
 };
 
 /**
@@ -999,6 +1031,7 @@ export type ResumeObjectiveInput = {
      * Content
      */
     content: string;
+    options?: DiscussionOptions | null;
 };
 
 /**
