@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from app.core.config import settings
 from app.main import app
-from app.research import operator
+from app.research import operator_cli
 
 BASE = f"{settings.API_V1_STR}/research"
 ORIGIN = {"Origin": settings.FRONTEND_HOST}
@@ -26,8 +26,8 @@ def provision(
 ) -> Provision:
     def run(action: str, email: str) -> str:
         with monkeypatch.context() as cli:
-            cli.setattr(sys, "argv", ["app.research.operator", action, email])
-            operator.main()
+            cli.setattr(sys, "argv", ["app.research.operator_cli", action, email])
+            operator_cli.main()
         return capsys.readouterr().out.strip()
 
     return run
@@ -237,7 +237,7 @@ def test_hosted_mode_starts_with_only_the_research_workspace(tmp_path: Path) -> 
 import pytest
 from fastapi.testclient import TestClient
 from app.main import app
-from app.research import operator
+from app.research import operator_cli
 
 with TestClient(app, base_url="https://research.example.com") as client:
     home = client.get("/", follow_redirects=False)

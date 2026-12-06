@@ -91,8 +91,8 @@ jobs:
       run: |
         RESEARCH_TEST_EMAIL_A=synthetic-a@example.com
         RESEARCH_TEST_EMAIL_B=synthetic-b@example.com
-        RESEARCH_TEST_INVITE_A=$(docker compose run --rm -T backend python -m app.research.operator invite "$RESEARCH_TEST_EMAIL_A")
-        RESEARCH_TEST_INVITE_B=$(docker compose run --rm -T backend python -m app.research.operator invite "$RESEARCH_TEST_EMAIL_B")
+        RESEARCH_TEST_INVITE_A=$(docker compose run --rm -T backend python -m app.research.operator_cli invite "$RESEARCH_TEST_EMAIL_A")
+        RESEARCH_TEST_INVITE_B=$(docker compose run --rm -T backend python -m app.research.operator_cli invite "$RESEARCH_TEST_EMAIL_B")
         echo "::add-mask::$RESEARCH_TEST_INVITE_A"
         echo "::add-mask::$RESEARCH_TEST_INVITE_B"
         export RESEARCH_TEST_EMAIL_A RESEARCH_TEST_EMAIL_B RESEARCH_TEST_INVITE_A RESEARCH_TEST_INVITE_B
