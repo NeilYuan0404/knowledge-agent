@@ -109,6 +109,30 @@ export type UpdatePassword = {
 };
 
 /**
+ * UsagePublic
+ *
+ * Token usage in the current calendar month (UTC).
+ */
+export type UsagePublic = {
+    /**
+     * Period Start
+     */
+    period_start: string;
+    /**
+     * Period End
+     */
+    period_end: string;
+    /**
+     * Tokens Used
+     */
+    tokens_used: number;
+    /**
+     * Approximate
+     */
+    approximate: boolean;
+};
+
+/**
  * UserPublic
  */
 export type UserPublic = {
@@ -243,6 +267,22 @@ export type loginTestTokenResponses = {
 };
 
 export type loginTestTokenResponse = loginTestTokenResponses[keyof loginTestTokenResponses];
+
+export type usageReadUsageData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/usage/';
+};
+
+export type usageReadUsageResponses = {
+    /**
+     * Successful Response
+     */
+    200: UsagePublic;
+};
+
+export type usageReadUsageResponse = usageReadUsageResponses[keyof usageReadUsageResponses];
 
 export type usersReadUserMeData = {
     body?: never;

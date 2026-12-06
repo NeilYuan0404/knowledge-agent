@@ -7,6 +7,7 @@
  * exposes event names through callbacks.
  */
 
+import type { UsagePublic } from "@/client"
 import type { Author } from "./conversationStore"
 
 /** What the server is sent of a Message: nothing else leaves the browser. */
@@ -14,8 +15,8 @@ export type ChatMessage = { author: Author; content: string }
 
 export type ChatStreamEvent =
   | { type: "delta"; text: string }
-  | { type: "done" }
-  | { type: "error"; kind: string }
+  | { type: "done"; usage?: UsagePublic }
+  | { type: "error"; kind: string; usage?: UsagePublic }
 
 /**
  * Sends a Conversation to the chat endpoint. Resolves once the server has
@@ -78,9 +79,9 @@ function parseEvent(block: string): ChatStreamEvent | null {
     case "delta":
       return { type: "delta", text: payload.text }
     case "done":
-      return { type: "done" }
+      return { type: "done", usage: payload.usage }
     case "error":
-      return { type: "error", kind: payload.kind }
+      return { type: "error", kind: payload.kind, usage: payload.usage }
     default:
       return null
   }
