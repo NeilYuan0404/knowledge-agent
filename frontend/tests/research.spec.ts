@@ -31,6 +31,8 @@ async function signIn(page: Page, email: string) {
 
 async function enroll(page: Page, researcher: ReturnType<typeof invite>) {
   await page.goto(`/workspace#invite=${researcher.token}`)
+  await expect(page.getByLabel("设置密码")).toBeVisible()
+  await expect.poll(() => new URL(page.url()).hash).toBe("")
   await page.getByLabel("设置密码").fill(password)
   await page.getByRole("button", { name: "领取邀请" }).click()
   await signIn(page, researcher.email)
@@ -60,6 +62,10 @@ test("two invited Researchers switch private Projects and reopen a saved Convers
   })
   try {
     const owner = await first.newPage()
+    await owner.goto("/workspace")
+    await expect(
+      owner.getByRole("heading", { name: "登录 Research OS" }),
+    ).toBeVisible()
     await enroll(owner, a)
     await createProject(owner, "合成研究甲", "如何定义模拟数据的主要终点？")
     const savedUrl = owner.url()

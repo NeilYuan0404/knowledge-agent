@@ -5,22 +5,32 @@ import { LoadingButton } from "@/components/ui/loading-button"
 import { researchApi, researchStatus } from "@/lib/researchApi"
 
 export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
-  const [invitation, setInvitation] = useState(() =>
-    new URLSearchParams(window.location.hash.slice(1)).get("invite"),
-  )
+  const [invitation, setInvitation] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState("")
   const [enrolled, setEnrolled] = useState(false)
 
   useEffect(() => {
-    if (invitation && window.location.hash) {
+    function readInvitation() {
+      const token = new URLSearchParams(window.location.hash.slice(1)).get(
+        "invite",
+      )
+      if (!token) return
+
+      setInvitation(token)
+      setError("")
+      setEnrolled(false)
       window.history.replaceState(
         window.history.state,
         "",
         window.location.pathname + window.location.search,
       )
     }
-  }, [invitation])
+
+    readInvitation()
+    window.addEventListener("hashchange", readInvitation)
+    return () => window.removeEventListener("hashchange", readInvitation)
+  }, [])
 
   return (
     <section className="mx-auto mt-16 w-full max-w-md rounded-2xl border bg-card p-7 shadow-sm md:mt-24">
