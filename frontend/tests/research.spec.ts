@@ -16,7 +16,7 @@ function invite(slot: "A" | "B") {
   const localEmail = `research-${randomUUID()}@example.com`
   const localToken = execFileSync(
     "uv",
-    ["run", "python", "-m", "app.research.operator", "invite", localEmail],
+    ["run", "python", "-m", "app.research.operator_cli", "invite", localEmail],
     { cwd: new URL("../../backend", import.meta.url), encoding: "utf8" },
   ).trim()
   return { email: localEmail, token: localToken }

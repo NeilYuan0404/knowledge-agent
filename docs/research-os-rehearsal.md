@@ -9,8 +9,8 @@ Use two synthetic Researcher accounts and synthetic questions and messages. The 
 3. After migration, have a database administrator create a named, restricted PostgreSQL login for each operator. From the repository root, run `psql -v research_operator="$RESEARCH_OPERATOR_LOGIN" -f scripts/grant-research-operator.sql` against the synthetic database as the table owner. Give the login only the provisioning grants in that script. Use a private operator environment on the same app revision. Set both `RESEARCH_OPERATOR_DATABASE_URL` and the required `DATABASE_URL` setting to that restricted login's connection URL. Supply the remaining backend settings for the CLI environment. The CLI records the authenticated database login for each action. Use `backend/` as the working directory.
 
    ```sh
-   uv run python -m app.research.operator invite synthetic-a@example.com
-   uv run python -m app.research.operator invite synthetic-b@example.com
+   uv run python -m app.research.operator_cli invite synthetic-a@example.com
+   uv run python -m app.research.operator_cli invite synthetic-b@example.com
    ```
 
 4. Privately deliver each Researcher the appropriate `/workspace#invite=<token>` URL and their assigned email. The token is shown once, expires after 24 hours, and is consumed upon enrollment. Keep command output out of operator logs. Researchers choose a password and then sign in using the invited address.
