@@ -1,166 +1,179 @@
-# Research OS — Confirmed Product Definition
+# Research OS — Product Definition
 
-Status: confirmed product direction, 2026-12-05. This document authorizes planning,
-not application implementation. Features described here are requirements, not
-claims about capabilities already implemented.
+Status: revised 2026-12-06 to a three-phase plan. Supersedes the single-release
+definition confirmed on 2026-12-05. This document authorizes planning and Phase 1
+work; features described here are requirements, not claims about capabilities
+already implemented.
 
 ## Purpose and audience
 
-Research OS is a hosted research workspace for medical researchers. It helps them
-resume a project accurately, find supporting evidence, and advance toward
-researcher-reviewed outputs. It must improve actual research delivery rather than
-conversation volume or the appearance of progress.
+Research OS is a hosted research copilot for medical researchers, starting with
+medical students and junior researchers who work under a tutor. Their work follows
+a recognizable path:
 
-Each researcher can own multiple independent, private projects. The product owner
-is the first validator, not the only intended user. The Inclisiran real-world study
-is one validation case, not a built-in protocol or a prerequisite for using the
-product. Shared project editing is outside the first release.
+1. The tutor gives a general direction, which is often vague.
+2. The Researcher reads many papers to turn it into an idea.
+3. The idea is polished and reshaped, under constraints the Researcher does not
+   control: the institution's resources, above all whether enough patients are
+   available. An idea that is scientifically sound can still fail here.
+4. The Researcher and tutor reshape the idea until they settle on a specific
+   **Research Question**.
+5. The Researcher goes back to the papers to design a solid, verifiable method,
+   including the statistical analysis and its measures.
+6. Throughout, the Project's process and progress are recorded.
 
-Browser access without local installation is the highest delivery priority.
-The initial pilot will invite two researchers; public registration is deferred.
+The product supports this path in three phases. Each phase must improve actual
+research work, not conversation volume or the appearance of progress.
+
+Each Researcher owns multiple independent, private Projects. Browser access without
+local installation is the highest delivery priority. The pilot is invite-only, with
+two Researchers, one of them a medical student who described the workflow above.
 The interface and conversation default to Chinese, with English and mixed-language
-materials and user-selected output languages. Repository code and formal technical
-documents use English; product discussion may use Chinese.
+Papers and user-selected output languages. Repository code and formal technical
+documents use English.
 
-## First-release workflow and experience
+## Phase 1: Paper Library and cited answers
 
-1. Start with a research question, current blocker, or existing materials. A full
-   protocol or complete task hierarchy is not required.
-2. Propose a project summary, distinguish unknowns, and recommend a next action
-   with reasons. Do not invent missing research background.
-3. Search literature, inspect accessible evidence, and draft a protocol, analysis
-   plan, or accompanying R script using authorized project context.
-4. Let the researcher edit outputs and explicitly confirm consequential changes.
-5. Preserve the work, decisions, open questions, and proposed next action.
-6. Resume in a new conversation days later, with traceable context, then continue
-   producing and reviewing outputs.
-7. Export usable work for supervisors and the researcher's existing tools.
+The Researcher collects Papers into a Project and asks questions about them. Every
+claim in an answer traces to a verbatim Passage of a collected Paper. This is the
+evidence foundation the later phases build on.
 
-The primary interface is a project conversation workspace with visible project
-state and an adjacent output editor. Tasks and outputs are accessible in context;
-the previous six-module navigation is not a requirement. Outputs are independent,
-editable artifacts with visible AI changes, preserved user edits, version history,
-and restoration of earlier versions.
+- **Collecting Papers.** Upload PDFs first. Then add open-access full text found
+  through literature search (Europe PMC, with PubMed and Crossref for records and
+  DOI checks, per [the model and literature feasibility
+  note](research-os-model-literature-feasibility.md)). A Paper known only by its
+  metadata or abstract is labelled as such and never cited as if read in full.
+- **Reading.** Report failed and incomplete extraction per Paper, including tables
+  and pages that could not be read. Prove extraction on the pilot's real PDFs
+  before building on it.
+- **Retrieval.** Split each Paper into Passages located by section and page, and
+  retrieve them by meaning across Chinese and English. See
+  [ADR-0004](adr/0004-rag-over-collected-papers.md).
+- **Citations.** Each Citation carries the Paper's identity, section, page, and
+  quoted text. The server checks that the quote occurs in the Paper's stored text
+  before showing it; a quote that fails the check is not shown as a Citation.
+  Distinguish what a Paper states from the model's inference.
+- **Gaps.** When no Passage supports an answer, report **No evidence in the Paper
+  Library**. Never fill a gap from model knowledge without labelling it as such.
+- **Research Log.** A chronological record of the Project: Papers added, questions
+  asked, Citations kept, and notes the Researcher writes. The log records events;
+  it does not grade progress or produce reports.
 
-## AI authority and project memory
+Phase 1 is done when the pilot Researcher's evaluation questions pass (see
+*Validation*).
 
-Within one user-initiated objective, AI may search, read, organize, and draft through
-multiple steps without approval of every ordinary operation. Execution must be
-visible and stoppable. Pause for consequential research choices, necessary missing
-information, or changes outside the user's authorization. Scheduled work,
-unattended long-running jobs, and multi-agent orchestration are deferred.
+## Phase 2: Statistical method recommendation
 
-Save conversations and drafts automatically. Explicit human confirmation is
-required for research decisions, key parameters, protocol changes, and task
-completion. Batch related confirmation proposals where useful. Discussion is not
-confirmation, output generation is not execution, and accepted output is not
-proof of scientific validity.
+The Researcher confirms a Research Question and receives a recommended statistical
+method with its justification, sample size, and feasibility against the
+institution's resources.
 
-Memory must distinguish confirmed information, suggestions, unresolved questions,
-and superseded decisions. Summaries retain links to original messages, material
-locations, and confirmation records. Unsupported recollections remain uncertain.
-New evidence conflicting with a confirmed decision must surface the conflict and
-its implications; replacing that decision requires confirmation and preserves
-history and rationale.
+- **Research Question.** Confirmed by the Researcher as a Decision, in PICO/PECO
+  form, together with the design facts that drive method choice: study design,
+  outcome type, independent or paired groups, repeated measures, and covariates.
+- **Method Recommendation.** Candidate methods narrowed by explicit rules from
+  those design facts, then explained by the model: assumptions, trade-offs, and
+  precedent, with Citations of collected Papers (through Phase 1 retrieval) that
+  used the method for a similar question. A recommendation without precedent or a
+  cited guideline says so.
+- **Sample Size Calculation.** Computed by deterministic code, never by the model.
+  Inputs, method, and result are recorded, and matching R code is exported so the
+  Researcher can reproduce the number. See
+  [ADR-0005](adr/0005-statistics-are-computed-not-generated.md).
+- **Resource Profile and Feasibility Assessment.** The Researcher records what the
+  institution can provide, in aggregate only: patients per condition and period,
+  existing cohorts or databases, follow-up time, equipment, and approval lead time.
+  A Feasibility Assessment compares the Sample Size Calculation with the Resource
+  Profile and names the blockers. It informs the Researcher and tutor; it does not
+  approve a study.
+- **Outputs.** The recommendation leads to a Statistical Analysis Plan and an
+  accompanying R script, as editable, versioned Outputs. Generated R is a draft
+  for the Researcher to run in their own environment; never describe it as run or
+  its results as verified.
 
-Users can correct memory through ordinary conversation. Propose the correction,
-identify directly linked records and outputs potentially affected, and apply the
-change after confirmation. Comprehensive cross-document impact detection is not
-promised in the first release.
+Whether a multi-step agent drives any of this is decided during Phase 2. The
+default is a structured pipeline whose steps can later become an agent's tools.
 
-## Materials, literature, and outputs
+## Phase 3: Long-term direction (not yet defined)
 
-Prioritize PDF, Word, Markdown/plain text, and R files. Data dictionaries may be
-provided in these formats. Arbitrary Excel workbooks and complex scanned-document
-processing are deferred. Explicitly report parsing failures and incomplete reads.
+Phase 3 is a provision, not a commitment. Candidate directions:
 
-Support protocols, literature, data dictionaries, code, and aggregate results.
-Do not accept patient-level row data in the first release, including de-identified
-rows. Researchers run R scripts in their own environments and can bring aggregate
-results back. Never describe a generated script as run or its results as verified.
+- **Code review against the plan.** Check that an R or Python script implements
+  the Statistical Analysis Plan, and explain the code technically. This is the
+  most concrete candidate, because it builds directly on Phase 2 Outputs.
+- **Knowledge sharing.** Sharing methods, code, or Paper Libraries between
+  Researchers. This conflicts with the private-by-default rule below and needs its
+  own product decision.
+- **Data analysis tools.** Any tool that touches data conflicts with the
+  patient-level data exclusion below and needs its own product decision.
 
-Active external literature search is required for question-focused evidence
-finding and synthesis. Preserve search terms, sources, and search times. References
-must be inspectable; distinguish metadata or abstract access from full-text reading
-and distinguish source statements from AI inference. Do not fabricate references,
-claim exhaustive coverage, or promise systematic-review search, deduplication,
-and screening workflows.
+Define Phase 3 only after Phase 2 has been used on real Projects.
 
-Export text outputs as Word and Markdown, code as .R, and references as BibTeX.
-Prioritize correct content, clear headings, tables, and references over journal
-layout. Portable project export includes decisions, sources, open questions,
-output files, and a readable project summary. External tool synchronization is
-deferred.
+## Boundaries for every phase
 
-## Hosting, authorization, and data lifecycle
+- **Privacy and isolation.** Projects, Conversations, Papers, and Materials are
+  private to their owner. Enforce isolation between Researchers and between
+  Projects at the server. Cross-Project reuse requires explicit selection. No
+  public Project links or shared editing; users share work by deliberate export.
+  Define, restrict, and record operational access.
+- **External AI authorization.** Researchers choose which Papers and Materials
+  external AI may receive. Uploading is not authorization. Sending Passages to an
+  external embedding service counts as external AI use. Users can inspect the
+  context used. Provider credentials stay on the server and out of exports.
+- **No patient-level data.** Do not accept patient-level row data, including
+  de-identified rows. Resource Profiles and results are aggregate only.
+- **No fabrication.** No fabricated references, quotes, results, or sample sizes.
+  No claims of exhaustive literature coverage or systematic-review completeness.
+- **Human authority.** Explicit confirmation is required for Decisions, including
+  the Research Question and the chosen method. Discussion is not confirmation, a
+  generated Output is not execution, and an accepted Output is not proof of
+  scientific validity.
+- **Visible, stoppable AI work.** Multi-step work runs within one user-initiated
+  objective, shows its progress, and can be stopped without losing saved work.
+- **Free services first.** Start with free APIs and infrastructure. Show usage
+  limits. On quota exhaustion or provider failure, preserve work and keep viewing,
+  editing, and export available. Do not silently downgrade models or switch to
+  paid services; any recurring cost needs a product decision.
+- **Data lifecycle.** Back up records and stored Papers and verify a restore
+  before real Papers are collected. Deleted Papers, Materials, and Projects have a
+  seven-day recovery window, after which online copies are purged. Deleted Papers
+  leave new AI context immediately; Citations to them in retained Outputs are
+  marked. Disclose backup retention and what deletion cannot recall from external
+  providers.
+- **Export.** Text Outputs as Word and Markdown, code as `.R`, references as
+  BibTeX, and a portable Project export.
 
-Projects, conversations, and materials are private to their owner by default.
-Enforce isolation both between users and between projects. Cross-project reuse
-requires explicit selection. No public project links or shared editing initially;
-users share work by deliberate export. Define and restrict any operational access
-and record its use; hiding records in the UI alone is not isolation.
+## Validation
 
-Users explicitly authorize which project materials external AI may use. Within
-that scope, the system may assemble context without repeated per-message approval;
-users can inspect the context used. Uploading a file is not permission to send it
-to a model. Keep provider credentials on the server and out of exports.
+- **Phase 1.** The pilot medical student writes 20–30 real questions about Papers
+  they collected, including questions the Paper Library cannot answer and
+  cross-language questions. For each, record the Passages that should be found.
+  Measure whether they are retrieved, whether each Citation supports its claim,
+  and whether gaps are reported rather than filled. The question set holds private
+  research content: keep it outside the repository; tests use synthetic Papers.
+- **Phase 2.** With both pilot Researchers, take real Research Questions,
+  including one whose feasibility failed in practice, and compare the
+  recommendation and Sample Size Calculation with the Researcher's and tutor's
+  own judgement and existing tools.
+- No fixed deadline, numeric efficiency target, or paid budget has been set.
+  Software tests cannot establish real-world usefulness or scientific correctness.
 
-Users can delete materials or projects, with a seven-day recovery window before
-online copies are purged. Stop using deleted materials in new AI requests, and
-mark citations in retained outputs when their source has been deleted. Define and
-disclose backup retention and deletion timing with the deployment design; the
-seven-day recovery window does not promise immediate removal from backups or
-external providers.
+Release blockers in every phase: data loss, cross-Researcher or cross-Project
+leakage, patient-data exposure, fabricated Sources, quotes, or results,
+unauthorized Decisions, and false completion claims.
 
-## Pilot resources and reliability
+## Deferred
 
-The platform supplies AI access; pilot users need no personal API keys. Start with
-free APIs and free hosting, database, and storage options. Provider choice, actual
-free-tier availability, quotas, literature access, and data-use terms have not yet
-been verified. No particular free service is assumed suitable or selected.
+Ideas with version history, tutor (supervisor) meeting records, Project stages,
+source-linked Project Memory with conflict detection and correction, resumption
+summaries, collaboration and roles, tutor accounts, billing, knowledge graphs,
+manuscript automation, unattended or scheduled jobs, and standalone dashboards or
+weekly reports. Add any of these only through an explicit product decision.
 
-Set and show usage limits. On exhaustion, rate limiting, or provider failure,
-preserve work, explain the status, and allow later retry. Existing project viewing,
-editing, and export remain available. Do not silently reduce model quality or
-switch to paid services. There is no approved recurring paid budget. If free
-infrastructure cannot provide reliable persistent storage and recovery, present
-the concrete limitation and cost before committing to a paid option.
+## Document authority
 
-Free infrastructure may impose cold starts, sleep, and storage limits; these do
-not excuse data loss. Back up stored records and artifacts, and verify restoration.
-No deadline is fixed; development staffing and capacity remain unspecified.
-
-## Validation and scope discipline
-
-Validate one complete workflow with the two pilot researchers and real projects,
-including resumption after a gap and export of a researcher-reviewed output.
-Compare with their existing workflow using similar tasks. Observe context accuracy,
-confusion between suggestions and decisions, correction effort, useful delivery,
-and overall effort. Context restoration as the leading pain point remains a
-hypothesis to test; no concrete past incident was supplied during discovery.
-
-Do not turn seven days of use, three accepted outputs, or a 30% improvement into
-confirmed thresholds. Software tests cannot establish real-world usefulness or
-scientific correctness. First-release blockers include data loss, cross-user or
-cross-project leakage, patient-data exposure, fabricated sources or results,
-unauthorized research decisions, and false completion claims.
-
-Defer complex task dependencies, standalone progress dashboards and weekly reports,
-collaboration and roles, billing, marketplace features, semantic RAG/vector stores,
-knowledge graphs, manuscript automation, and comprehensive consistency checking.
-No specific storage or retrieval technology is selected by this product definition.
-
-## Document authority and next step
-
-This definition supersedes conflicting single-user, local-first, no-search,
-six-module, and mandatory-weekly-report assumptions in earlier proposals.
-[PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md) is the concise orientation;
-[the development plan](research-os-development-plan.md) describes planning gates.
-Historical article-retrieval requirements are not additional MVP requirements.
-
-Next: inspect the existing application, validate service feasibility against current
-primary sources, and produce a concrete architecture and revised implementation
-plan for review. Database, model/search providers, hosting, account provisioning,
-quota policy, backup mechanics, operational access, deletion mechanics, editor,
-and export dependencies remain implementation decisions. Application implementation
-requires review of that concrete plan.
+This definition supersedes the 2026-12-05 single-release definition and conflicting
+assumptions in [issue #24](https://github.com/NeilYuan0404/knowledge-agent/issues/24),
+notably the exclusion of semantic retrieval. [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md)
+is the short orientation; [the development plan](research-os-development-plan.md)
+sequences the work. Hosting follows [ADR-0003](adr/0003-hosted-research-workspace.md).

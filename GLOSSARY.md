@@ -1,55 +1,119 @@
 # Research OS
 
-A research workspace where medical researchers use evidence, decisions, and saved
-outputs to continue work across conversations and advance their projects.
+A research copilot where medical researchers collect Papers, get answers cited to
+them, and turn a Research Question into a verifiable statistical method.
 
 ## Language
+
+### Projects
 
 **Researcher**:
 A person conducting medical research who owns one or more **Projects**.
 _Avoid_: Owner (as a product persona), sole user
 
 **Project**:
-An independent research effort with its own objectives, materials, **Conversations**,
-**Decisions**, open questions, and **Outputs**.
+An independent research effort with its own **Paper Library**, **Materials**,
+**Conversations**, **Decisions**, **Outputs**, and **Research Log**.
 _Avoid_: Study template, chat
 
 **Conversation**:
 A sequence of user and assistant messages within one **Project**.
 _Avoid_: Project, session
 
+**Research Log**:
+The chronological record of a **Project**: Papers added, questions asked,
+**Citations** kept, **Decisions**, and notes the **Researcher** writes. It records
+events; it does not grade progress or produce reports.
+_Avoid_: Weekly report, dashboard, Project Memory
+
 **Material**:
-A document, code file, data dictionary, or aggregate result supplied for a **Project**.
+A document, code file, data dictionary, or aggregate result supplied for a
+**Project** that is not a **Paper**.
 _Avoid_: Patient dataset, memory
 
+### Papers and evidence
+
+**Paper**:
+A published research article collected into a **Project**, either uploaded as a file
+or added from a literature search. Its text is stored privately for that Project. A
+Paper known only by metadata or abstract is labelled as such.
+_Avoid_: Article, document, reference
+
+**Paper Library**:
+The **Papers** collected in one **Project**.
+_Avoid_: Corpus, knowledge base, Library (historical)
+
+**Passage**:
+A contiguous excerpt of one **Paper**, located by section and page, used to find and
+cite evidence. Passages are derived from the Paper's stored text and can be rebuilt.
+_Avoid_: Chunk, snippet
+
 **Source**:
-An identifiable origin supporting a claim or **Decision**, such as a passage in a
-**Material**, a literature record, or an explicitly recorded researcher statement.
+An identifiable origin supporting a claim or **Decision**, such as a **Passage**, a
+literature record, a location in a **Material**, or an explicitly recorded
+**Researcher** statement.
 _Avoid_: Proof, verified truth
 
 **Citation**:
-A traceable reference from a claim or **Output** to its supporting **Source**.
-_Avoid_: Evidence of scientific validity
+A traceable reference from a claim or **Output** to its supporting **Source**. A
+Citation of a **Paper** carries its own copy of the Paper's identity, section, page,
+and the quoted text, which the server has verified occurs in the Paper.
+_Avoid_: Evidence of scientific validity, footnote
 
-**Project Memory**:
-The retained understanding of a **Project**, distinguishing confirmed information,
-suggestions, open questions, and superseded **Decisions**, with their origins.
-_Avoid_: Chat summary, knowledge base
+**No evidence in the Paper Library**:
+The finding that no **Passage** in the **Project**'s **Paper Library** supports an
+answer. It never means the literature has no such evidence.
+
+### Research Question and methods
 
 **Decision**:
 A research choice explicitly confirmed by the **Researcher**, with its rationale
 and supporting **Sources**, which may later be superseded.
 _Avoid_: Suggestion, discussion
 
+**Research Question**:
+The specific question a **Project** commits to, confirmed as a **Decision** in
+PICO/PECO form together with the design facts that drive method choice: study
+design, outcome type, independent or paired groups, repeated measures, covariates.
+_Avoid_: Topic, direction, idea
+
+**Method Recommendation**:
+Candidate statistical methods for a **Research Question**, with assumptions,
+trade-offs, and **Citations** of precedent. A recommendation, not a **Decision**.
+_Avoid_: Chosen method, answer
+
+**Sample Size Calculation**:
+A sample size or power result computed by code from recorded inputs and method,
+with R code that reproduces it. Never a model estimate.
+_Avoid_: Estimate, guess
+
+**Resource Profile**:
+What the **Researcher**'s institution can provide, in aggregate only: patients per
+condition and period, existing cohorts or databases, follow-up time, equipment,
+and approval lead time.
+_Avoid_: Patient list, dataset
+
+**Feasibility Assessment**:
+A comparison of a **Sample Size Calculation** with the **Resource Profile** that
+names blockers. It informs the Researcher and tutor; it does not approve a study.
+_Avoid_: Approval, verdict
+
+### Outputs
+
 **Output**:
-An identifiable product of research work, such as a protocol draft, analysis plan,
-R script, or aggregate result, with its revisions and review status.
+An identifiable product of research work, such as a Statistical Analysis Plan,
+protocol draft, R script, or aggregate result, with its revisions and review status.
 _Avoid_: Message, completed task
 
 **Accepted Output**:
 A specific revision of an **Output** explicitly reviewed and accepted by the
 **Researcher**; acceptance does not establish scientific truth.
 _Avoid_: Generated output, verified finding
+
+**Project Memory** (deferred):
+The retained understanding of a **Project**, distinguishing confirmed information,
+suggestions, open questions, and superseded **Decisions**, with their origins.
+_Avoid_: Chat summary, knowledge base
 
 ## Historical article-retrieval vocabulary
 
