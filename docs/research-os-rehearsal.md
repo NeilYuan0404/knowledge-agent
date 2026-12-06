@@ -39,6 +39,31 @@ The production-mode app ran over local HTTPS against PostgreSQL 16. Both synthet
 
 The recovery run used an encrypted snapshot on a separate local mount and restored into a fresh database. The snapshot was less than a second old and recovery plus API checks took about 5.5 seconds. Exact Conversation records were recovered for all four Projects. Both owners could read their own Conversations, old passwords and session cookies were rejected, and cross-account reads and writes were denied. The backup runner rejected a missing mount and pruned a synthetic snapshot older than 14 days.
 
-The Render and Neon deployment, daily backup job on the independent runner, and cloud recovery measurement still need to be exercised in the approved accounts.
+## Hosted workspace and local recovery rehearsal
+
+On December 6, 2026, Render Free deployed `8f858aa` against a dedicated Neon
+PostgreSQL 18 database. The health endpoint returned 200 and Alembic stopped at
+revision `0a86cbe6d28f`. The first deploy failed because Render treated the quoted
+shell script in `dockerCommand` as a single command name. The second deploy used
+the shell command format in the [Render Docker documentation](https://render.com/docs/docker#building-from-a-dockerfile).
+
+Two synthetic Researchers enrolled using a restricted provisioning role that could
+not read Project messages. They created two Projects each, saved eight messages
+in total, and reopened their Conversations from fresh browser contexts over HTTPS.
+The API denied unauthenticated Project access and rejected reads and writes with
+another account’s records or a Conversation ID from a different Project.
+
+An encrypted snapshot of the Neon rehearsal database was restored into a fresh,
+isolated PostgreSQL 18 container on the operator’s computer. The restored app
+rejected the old session cookies and passwords. After each account re-enrolled,
+its two Projects and all four exact messages were readable. Cross-account reads
+and writes continued to be denied. The snapshot was at most 29 seconds old at
+restore start. Restore and verification took about six seconds after the target
+database was ready.
+
+This rehearsal exercises the first backup path for #28. The independent daily
+backup job and a timed recovery in the approved isolated cloud account remain
+open for [hosted recovery verification](https://github.com/NeilYuan0404/knowledge-agent/issues/37)
+before real Researcher Materials are accepted.
 
 [Render Blueprint reference](https://render.com/docs/blueprint-spec) · [Neon PostgreSQL backup guidance](https://neon.com/faqs)
