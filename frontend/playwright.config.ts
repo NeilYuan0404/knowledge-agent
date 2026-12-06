@@ -52,11 +52,19 @@ export default defineConfig({
 
     {
       name: 'chromium',
+      testIgnore: /research\.spec\.ts$/,
       use: {
         ...devices['Desktop Chrome'],
         storageState: 'playwright/.auth/user.json',
       },
       dependencies: ['setup'],
+    },
+    {
+      name: 'research',
+      testMatch: /research\.spec\.ts$/,
+      use: { ...devices['Desktop Chrome'] },
+      // Each externally provisioned invitation is single-use.
+      retries: 0,
     },
 
     // {

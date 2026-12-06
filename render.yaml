@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: research-os-rehearsal
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    dockerCommand: bash -c 'alembic upgrade head && exec fastapi run --host 0.0.0.0 --port "$PORT"'
+    healthCheckPath: /api/v1/utils/health-check/
+    envVars:
+      - key: RESEARCH_WORKSPACE_ONLY
+        value: "true"
+      - key: PROJECT_NAME
+        value: Research OS
+      - key: FRONTEND_HOST
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+      - key: FIRST_SUPERUSER
+        value: unused-operator@example.com
+      - key: FIRST_SUPERUSER_PASSWORD
+        generateValue: true

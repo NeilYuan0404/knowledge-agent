@@ -45,6 +45,34 @@ export type ChatRequest = {
 };
 
 /**
+ * ConversationView
+ */
+export type ConversationView = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Messages
+     */
+    messages: Array<MessageView>;
+};
+
+/**
+ * Enrollment
+ */
+export type Enrollment = {
+    /**
+     * Token
+     */
+    token: string;
+    /**
+     * Password
+     */
+    password: string;
+};
+
+/**
  * HTTPValidationError
  */
 export type HTTPValidationError = {
@@ -52,6 +80,16 @@ export type HTTPValidationError = {
      * Detail
      */
     detail?: Array<ValidationError>;
+};
+
+/**
+ * Login
+ */
+export type Login = {
+    /**
+     * Email
+     */
+    email: string;
 };
 
 /**
@@ -66,6 +104,70 @@ export type Message = {
      * Content
      */
     content: string;
+};
+
+/**
+ * MessageInput
+ */
+export type MessageInput = {
+    /**
+     * Request Id
+     */
+    request_id: string;
+    /**
+     * Content
+     */
+    content: string;
+};
+
+/**
+ * MessageView
+ */
+export type MessageView = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Content
+     */
+    content: string;
+};
+
+/**
+ * ProjectInput
+ */
+export type ProjectInput = {
+    /**
+     * Request Id
+     */
+    request_id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Question
+     */
+    question: string;
+};
+
+/**
+ * ProjectView
+ */
+export type ProjectView = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Conversation Id
+     */
+    conversation_id: string;
 };
 
 /**
@@ -178,6 +280,20 @@ export type ValidationError = {
     ctx?: {
         [key: string]: unknown;
     };
+};
+
+/**
+ * Login
+ */
+export type LoginWritable = {
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Password
+     */
+    password: string;
 };
 
 export type chatChatData = {
@@ -327,3 +443,297 @@ export type utilsHealthCheckResponses = {
 };
 
 export type utilsHealthCheckResponse = utilsHealthCheckResponses[keyof utilsHealthCheckResponses];
+
+export type researchAuthCheckSessionData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Researcher-Id
+         */
+        'x-researcher-id'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/research/session';
+};
+
+export type researchAuthCheckSessionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type researchAuthCheckSessionError = researchAuthCheckSessionErrors[keyof researchAuthCheckSessionErrors];
+
+export type researchAuthCheckSessionResponses = {
+    /**
+     * Response Research-Auth-Check Session
+     *
+     * Successful Response
+     */
+    200: string;
+};
+
+export type researchAuthCheckSessionResponse = researchAuthCheckSessionResponses[keyof researchAuthCheckSessionResponses];
+
+export type researchAuthEnrollData = {
+    body: Enrollment;
+    path?: never;
+    query?: never;
+    url: '/api/v1/research/enroll';
+};
+
+export type researchAuthEnrollErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type researchAuthEnrollError = researchAuthEnrollErrors[keyof researchAuthEnrollErrors];
+
+export type researchAuthEnrollResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type researchAuthEnrollResponse = researchAuthEnrollResponses[keyof researchAuthEnrollResponses];
+
+export type researchAuthLoginData = {
+    body: LoginWritable;
+    path?: never;
+    query?: never;
+    url: '/api/v1/research/login';
+};
+
+export type researchAuthLoginErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type researchAuthLoginError = researchAuthLoginErrors[keyof researchAuthLoginErrors];
+
+export type researchAuthLoginResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type researchAuthLoginResponse = researchAuthLoginResponses[keyof researchAuthLoginResponses];
+
+export type researchAuthLogoutData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Researcher-Id
+         */
+        'x-researcher-id'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/research/logout';
+};
+
+export type researchAuthLogoutErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type researchAuthLogoutError = researchAuthLogoutErrors[keyof researchAuthLogoutErrors];
+
+export type researchAuthLogoutResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type researchAuthLogoutResponse = researchAuthLogoutResponses[keyof researchAuthLogoutResponses];
+
+export type researchProjectsListProjectsData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Researcher-Id
+         */
+        'x-researcher-id'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/research/projects';
+};
+
+export type researchProjectsListProjectsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type researchProjectsListProjectsError = researchProjectsListProjectsErrors[keyof researchProjectsListProjectsErrors];
+
+export type researchProjectsListProjectsResponses = {
+    /**
+     * Response Research-Projects-List Projects
+     *
+     * Successful Response
+     */
+    200: Array<ProjectView>;
+};
+
+export type researchProjectsListProjectsResponse = researchProjectsListProjectsResponses[keyof researchProjectsListProjectsResponses];
+
+export type researchProjectsCreateProjectData = {
+    body: ProjectInput;
+    headers?: {
+        /**
+         * X-Researcher-Id
+         */
+        'x-researcher-id'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/research/projects';
+};
+
+export type researchProjectsCreateProjectErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type researchProjectsCreateProjectError = researchProjectsCreateProjectErrors[keyof researchProjectsCreateProjectErrors];
+
+export type researchProjectsCreateProjectResponses = {
+    /**
+     * Successful Response
+     */
+    201: ProjectView;
+};
+
+export type researchProjectsCreateProjectResponse = researchProjectsCreateProjectResponses[keyof researchProjectsCreateProjectResponses];
+
+export type researchProjectsReadProjectData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Researcher-Id
+         */
+        'x-researcher-id'?: string | null;
+    };
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/api/v1/research/projects/{project_id}';
+};
+
+export type researchProjectsReadProjectErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type researchProjectsReadProjectError = researchProjectsReadProjectErrors[keyof researchProjectsReadProjectErrors];
+
+export type researchProjectsReadProjectResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProjectView;
+};
+
+export type researchProjectsReadProjectResponse = researchProjectsReadProjectResponses[keyof researchProjectsReadProjectResponses];
+
+export type researchProjectsReadConversationData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Researcher-Id
+         */
+        'x-researcher-id'?: string | null;
+    };
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+        /**
+         * Conversation Id
+         */
+        conversation_id: string;
+    };
+    query?: never;
+    url: '/api/v1/research/projects/{project_id}/conversations/{conversation_id}';
+};
+
+export type researchProjectsReadConversationErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type researchProjectsReadConversationError = researchProjectsReadConversationErrors[keyof researchProjectsReadConversationErrors];
+
+export type researchProjectsReadConversationResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConversationView;
+};
+
+export type researchProjectsReadConversationResponse = researchProjectsReadConversationResponses[keyof researchProjectsReadConversationResponses];
+
+export type researchProjectsAppendMessageData = {
+    body: MessageInput;
+    headers?: {
+        /**
+         * X-Researcher-Id
+         */
+        'x-researcher-id'?: string | null;
+    };
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+        /**
+         * Conversation Id
+         */
+        conversation_id: string;
+    };
+    query?: never;
+    url: '/api/v1/research/projects/{project_id}/conversations/{conversation_id}/messages';
+};
+
+export type researchProjectsAppendMessageErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type researchProjectsAppendMessageError = researchProjectsAppendMessageErrors[keyof researchProjectsAppendMessageErrors];
+
+export type researchProjectsAppendMessageResponses = {
+    /**
+     * Successful Response
+     */
+    201: MessageView;
+};
+
+export type researchProjectsAppendMessageResponse = researchProjectsAppendMessageResponses[keyof researchProjectsAppendMessageResponses];
