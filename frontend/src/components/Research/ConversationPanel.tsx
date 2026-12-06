@@ -3,8 +3,10 @@ import { useEffect, useRef, useState } from "react"
 import type { ProjectView as Project } from "@/client"
 import { Button } from "@/components/ui/button"
 import { LoadingButton } from "@/components/ui/loading-button"
+import { literatureQueryKey } from "@/lib/literatureSources"
 import { randomId } from "@/lib/randomId"
 import { researchApi, researchStatus } from "@/lib/researchApi"
+import { LiteratureResult } from "./LiteratureResult"
 import { ObjectivePanel } from "./ObjectivePanel"
 import { researchTextArea } from "./ProjectEditor"
 
@@ -28,15 +30,28 @@ export function ConversationPanel({
     queryFn: ({ signal }) =>
       researchApi.conversation(researcher, project.id, conversation, signal),
   })
+  const literature = useQuery({
+    queryKey: literatureQueryKey(researcher, project.id),
+    retry: false,
+    gcTime: 0,
+    queryFn: ({ signal }) =>
+      researchApi.literatureSearches(researcher, project.id, signal),
+  })
+  const literatureByMessage = new Map(
+    literature.data?.map((search) => [search.message_id, search]),
+  )
   const [content, setContent] = useState("")
   const [pending, setPending] = useState(false)
   const [error, setError] = useState("")
   const attempt = useRef<{ text: string; id: string }>(null)
   useEffect(() => {
-    if (researchStatus(query.error) === 401) {
+    if (
+      researchStatus(query.error) === 401 ||
+      researchStatus(literature.error) === 401
+    ) {
       onSessionExpired()
     }
-  }, [query.error, onSessionExpired])
+  }, [query.error, literature.error, onSessionExpired])
   const missing = researchStatus(query.error) === 404
 
   if (query.isPending) return <p role="status">正在加载会话…</p>
@@ -65,22 +80,31 @@ export function ConversationPanel({
           项目会话
         </h2>
       </div>
+      {literature.error && (
+        <p role="alert" className="text-sm text-destructive">
+          暂时无法加载文献检索记录。
+        </p>
+      )}
       <ol aria-label="会话消息" className="grid gap-3">
-        {query.data.messages.map((message) => (
-          <li
-            key={message.id}
-            className="rounded-xl border bg-background px-5 py-4"
-          >
-            {message.author === "assistant" && (
-              <p className="mb-1 text-xs font-medium text-muted-foreground">
-                研究助手
+        {query.data.messages.map((message) => {
+          const search = literatureByMessage.get(message.id)
+          return (
+            <li
+              key={message.id}
+              className="rounded-xl border bg-background px-5 py-4"
+            >
+              {message.author === "assistant" && (
+                <p className="mb-1 text-xs font-medium text-muted-foreground">
+                  研究助手
+                </p>
+              )}
+              <p className="wrap-anywhere whitespace-pre-wrap text-sm leading-relaxed">
+                {message.content}
               </p>
-            )}
-            <p className="wrap-anywhere whitespace-pre-wrap text-sm leading-relaxed">
-              {message.content}
-            </p>
-          </li>
-        ))}
+              {search && <LiteratureResult search={search} />}
+            </li>
+          )
+        })}
       </ol>
       <ObjectivePanel
         researcher={researcher}

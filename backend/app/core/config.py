@@ -50,6 +50,11 @@ class Settings(BaseSettings):
     # Per connect/read, not a deadline for the whole streamed reply.
     LLM_TIMEOUT_SECONDS: float = 60
 
+    # Approved public literature provider. Override for local HTTP fixtures.
+    EUROPE_PMC_BASE_URL: HttpUrl = HttpUrl(
+        "https://www.ebi.ac.uk/europepmc/webservices/rest"
+    )
+
     EMAIL_TEST_USER: EmailStr = "test@example.com"
     FIRST_SUPERUSER: EmailStr
     FIRST_SUPERUSER_PASSWORD: str

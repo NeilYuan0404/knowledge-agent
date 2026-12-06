@@ -19,8 +19,8 @@ from app.model_provider import (
 )
 from app.models import User, get_datetime_utc
 from app.research.models import ResearchModelAttempt, ResearchObjective, ResearchProject
+from app.research.objective_plans import OBJECTIVES
 from app.research.objective_steps import (
-    OBJECTIVES,
     ModelInput,
     ObjectiveContext,
     ObjectiveStep,
@@ -298,7 +298,11 @@ def finish_step(
             else:
                 fail(run, "provider_failure")
         elif isinstance(result, ReadOnlyError):
-            fail(run, "read_failed")
+            if dispatch.step.commit_read_failure is not None:
+                dispatch.step.commit_read_failure(
+                    session, step_context(run, project.owner_id), result
+                )
+            fail(run, "read_failed", result.retry_after)
         else:
             fail(run, "interrupted")
         session.commit()

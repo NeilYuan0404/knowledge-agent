@@ -7,6 +7,7 @@ from sqlalchemy import (
     BigInteger,
     DateTime,
     ForeignKeyConstraint,
+    Index,
     UniqueConstraint,
 )
 from sqlmodel import Field, SQLModel
@@ -69,6 +70,7 @@ class ResearchMessage(SQLModel, table=True):
             ondelete="CASCADE",
         ),
         UniqueConstraint("project_id", "conversation_id", "request_id"),
+        UniqueConstraint("project_id", "id", name="uq_researchmessage_project_id"),
     )
 
     id: int | None = Field(default=None, primary_key=True, sa_type=BigInteger)
@@ -139,3 +141,43 @@ class ResearchModelAttempt(SQLModel, table=True):
     deadline: datetime = Field(sa_type=DateTime(timezone=True))
     finished_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
     tokens: int
+
+
+class ResearchLiteratureSearch(SQLModel, table=True):
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["project_id", "objective_id"],
+            ["researchobjective.project_id", "researchobjective.id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["project_id", "message_id"],
+            ["researchmessage.project_id", "researchmessage.id"],
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("project_id", "id"),
+    )
+
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    project_id: UUID
+    objective_id: UUID = Field(unique=True)
+    message_id: int = Field(sa_type=BigInteger, unique=True)
+    searched_at: datetime = Field(sa_type=DateTime(timezone=True))
+    receipt: dict[str, JsonValue] = Field(sa_type=JSON)
+
+
+class ResearchLiteratureSource(SQLModel, table=True):
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["project_id", "search_id"],
+            ["researchliteraturesearch.project_id", "researchliteraturesearch.id"],
+            ondelete="CASCADE",
+        ),
+        Index("ix_researchliteraturesource_project_search", "project_id", "search_id"),
+    )
+
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    project_id: UUID
+    search_id: UUID
+    position: int
+    record: dict[str, JsonValue] = Field(sa_type=JSON)

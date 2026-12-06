@@ -9,6 +9,7 @@ import {
   type ResumeObjectiveInput,
 } from "@/client"
 import { createClient } from "@/client/client"
+import type { LiteratureSearch } from "./literatureSources"
 
 const client = createClient({ baseURL: "", throwOnError: true })
 
@@ -76,6 +77,19 @@ export const researchApi = {
       path: { project_id, conversation_id },
       body: { content, request_id },
     }),
+  literatureSearches: async (
+    researcher: string,
+    project_id: string,
+    signal: AbortSignal,
+  ) =>
+    (
+      await client.get<LiteratureSearch[], unknown, true>({
+        headers: researcherOptions(researcher).headers,
+        url: "/api/v1/research/projects/{project_id}/literature/searches",
+        path: { project_id },
+        signal,
+      })
+    ).data,
   objectiveWorkspace: async (
     researcher: string,
     path: ConversationPath,
