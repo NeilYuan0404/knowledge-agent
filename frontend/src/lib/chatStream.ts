@@ -20,7 +20,7 @@ export type ChatStreamEvent =
 /**
  * Sends a Conversation to the chat endpoint. Resolves once the server has
  * answered, before any of the reply arrives: `status` 200 means `events` will
- * stream it, anything else (such as 403 for an expired session) means there
+ * stream it, anything else (such as 401 for an expired session) means there
  * is no reply. Rejects if the server cannot be reached or `signal` aborts.
  */
 export async function openReply(
