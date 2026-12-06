@@ -132,12 +132,8 @@ test("two invited Researchers switch private Projects and reopen a saved Convers
 
     const objective = `复核合成研究的终点 ${randomUUID()}`
     const reply = "请在比较前写出合成终点的定义。"
-    await scriptReply(request, {
-      match: objective,
-      fail_status: 503,
-      fail_times: 1,
-      chunks: [reply],
-    })
+    // The fake provider reports usage even though it sends no reply text.
+    await scriptReply(request, { match: objective, chunks: [] })
     await owner.getByLabel("本次研究目标").fill(objective)
     await owner.getByRole("button", { name: "开始目标" }).click()
     await expect(owner.getByText("模型服务暂时无法完成这一步。")).toBeVisible()
@@ -149,6 +145,7 @@ test("two invited Researchers switch private Projects and reopen a saved Convers
     await expect(
       conversationMessage(owner, "模型暂不可用时记录的研究进展。"),
     ).toBeVisible()
+    await scriptReply(request, { match: objective, chunks: [reply] })
     await owner.getByRole("button", { name: "重试目标" }).click()
     await expect(owner.getByText("目标已完成", { exact: true })).toBeVisible()
     await expect(
