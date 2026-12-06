@@ -390,7 +390,10 @@ async def execute(project_id: UUID, run_id: UUID) -> None:
                         )
                         tokens = completion.tokens
                         result = dispatch.step.interpret(completion.text)
-            except (ProviderError, PauseObjective, ReadOnlyError) as error:
+            except ProviderError as error:
+                result = error
+                tokens = error.tokens
+            except (PauseObjective, ReadOnlyError) as error:
                 result = error
             except TimeoutError:
                 pass

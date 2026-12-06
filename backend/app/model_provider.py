@@ -52,11 +52,13 @@ class ProviderError(Exception):
         *,
         status: int | None = None,
         retry_after: datetime | None = None,
+        tokens: int | None = None,
     ) -> None:
         super().__init__(message)
         self.error_class = error_class
         self.status = status
         self.retry_after = retry_after
+        self.tokens = tokens
 
 
 async def stream_reply(
@@ -128,7 +130,7 @@ async def complete_research_step(
                 raise ProviderError("provider reply exceeded size limit", "Oversize")
             parts.append(item)
     if not parts:
-        raise ProviderError("provider returned no text", "EmptyReply")
+        raise ProviderError("provider returned no text", "EmptyReply", tokens=tokens)
     return ResearchCompletion(text="".join(parts), tokens=tokens)
 
 
