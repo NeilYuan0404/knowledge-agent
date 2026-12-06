@@ -1,30 +1,39 @@
 import os
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from uuid import uuid4
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import settings
 from app.main import app
+from app.research import operator
 
 BASE = f"{settings.API_V1_STR}/research"
 ORIGIN = {"Origin": settings.FRONTEND_HOST}
 PASSWORD = "synthetic-researcher-password"
 
 
-def provision(action: str, email: str) -> str:
-    issued = subprocess.run(
-        [sys.executable, "-m", "app.research.operator", action, email],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    return issued.stdout.strip()
+Provision = Callable[[str, str], str]
 
 
-def enroll(browser: TestClient, email: str) -> None:
+@pytest.fixture
+def provision(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> Provision:
+    def run(action: str, email: str) -> str:
+        with monkeypatch.context() as cli:
+            cli.setattr(sys, "argv", ["app.research.operator", action, email])
+            operator.main()
+        return capsys.readouterr().out.strip()
+
+    return run
+
+
+def enroll(browser: TestClient, email: str, provision: Provision) -> None:
     token = provision("invite", email)
     assert (
         browser.post(
@@ -64,7 +73,9 @@ def conversation_path(project: dict[str, str]) -> str:
     return f"{BASE}/projects/{project['id']}/conversations/{project['conversation_id']}"
 
 
-def test_projects_and_conversations_are_private_and_persist_across_sessions() -> None:
+def test_projects_and_conversations_are_private_and_persist_across_sessions(
+    provision: Provision,
+) -> None:
     email = f"synthetic-{uuid4().hex}@example.com"
     other_email = f"synthetic-{uuid4().hex}@example.com"
     with (
@@ -73,8 +84,8 @@ def test_projects_and_conversations_are_private_and_persist_across_sessions() ->
         TestClient(app, base_url=settings.FRONTEND_HOST) as fresh,
     ):
         assert fresh.get(f"{BASE}/projects").status_code == 401
-        enroll(owner, email)
-        enroll(other, other_email)
+        enroll(owner, email, provision)
+        enroll(other, other_email, provision)
         owner_id = owner.get(f"{BASE}/session").json()
         stale_headers = {**ORIGIN, "X-Researcher-ID": owner_id}
         assert other.get(f"{BASE}/projects", headers=stale_headers).status_code == 401
@@ -160,10 +171,12 @@ def test_projects_and_conversations_are_private_and_persist_across_sessions() ->
         assert fresh.get(path).status_code == 200
 
 
-def test_operator_reset_revokes_sessions_and_preserves_projects() -> None:
+def test_operator_reset_revokes_sessions_and_preserves_projects(
+    provision: Provision,
+) -> None:
     email = f"synthetic-{uuid4().hex}@example.com"
     with TestClient(app, base_url=settings.FRONTEND_HOST) as browser:
-        enroll(browser, email)
+        enroll(browser, email, provision)
         project = create_project(browser, "Synthetic study retained after reset")
         token = provision("reset", email)
         path = conversation_path(project)
@@ -221,8 +234,10 @@ def test_hosted_mode_starts_with_only_the_research_workspace(tmp_path: Path) -> 
             sys.executable,
             "-c",
             """
+import pytest
 from fastapi.testclient import TestClient
 from app.main import app
+from app.research import operator
 
 with TestClient(app, base_url="https://research.example.com") as client:
     home = client.get("/", follow_redirects=False)

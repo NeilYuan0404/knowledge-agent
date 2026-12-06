@@ -151,7 +151,7 @@ export class ResearchAuthService {
             ...options
         });
     }
-
+    
     /**
      * Enroll
      */
@@ -165,7 +165,7 @@ export class ResearchAuthService {
             }
         });
     }
-
+    
     /**
      * Login
      */
@@ -179,7 +179,7 @@ export class ResearchAuthService {
             }
         });
     }
-
+    
     /**
      * Logout
      */
@@ -199,7 +199,7 @@ export class ResearchProjectsService {
             ...options
         });
     }
-
+    
     /**
      * Create Project
      */
@@ -214,7 +214,7 @@ export class ResearchProjectsService {
             }
         });
     }
-
+    
     /**
      * Read Project
      */
@@ -225,7 +225,7 @@ export class ResearchProjectsService {
             ...options
         });
     }
-
+    
     /**
      * Read Conversation
      */
@@ -236,7 +236,7 @@ export class ResearchProjectsService {
             ...options
         });
     }
-
+    
     /**
      * Append Message
      */
