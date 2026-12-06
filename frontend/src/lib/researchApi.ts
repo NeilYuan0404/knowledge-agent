@@ -1,11 +1,14 @@
 import { isAxiosError } from "axios"
 
 import {
+  type Body_research_materials_upload_material,
   type ConfirmationInput,
+  type GrantInput,
   type ObjectiveInput,
   type ProposalInput,
   type RepeatObjectiveInput,
   ResearchAuthService,
+  ResearchMaterialsService,
   ResearchMemoryService,
   ResearchObjectivesService,
   ResearchProjectsService,
@@ -89,6 +92,67 @@ export const researchApi = {
       await client.get<LiteratureSearch[], unknown, true>({
         headers: researcherOptions(researcher).headers,
         url: "/api/v1/research/projects/{project_id}/literature/searches",
+        path: { project_id },
+        signal,
+      })
+    ).data,
+  materials: async (
+    researcher: string,
+    project_id: string,
+    signal: AbortSignal,
+  ) =>
+    (
+      await ResearchMaterialsService.materialsListMaterials({
+        ...researcherOptions(researcher),
+        path: { project_id },
+        signal,
+      })
+    ).data,
+  uploadMaterial: (
+    researcher: string,
+    project_id: string,
+    body: Body_research_materials_upload_material,
+  ) =>
+    ResearchMaterialsService.materialsUploadMaterial({
+      ...researcherOptions(researcher),
+      path: { project_id },
+      body,
+    }),
+  materialGrants: async (
+    researcher: string,
+    project_id: string,
+    signal: AbortSignal,
+  ) =>
+    (
+      await ResearchMaterialsService.materialsListMaterialGrants({
+        ...researcherOptions(researcher),
+        path: { project_id },
+        signal,
+      })
+    ).data,
+  grantMaterial: (researcher: string, project_id: string, body: GrantInput) =>
+    ResearchMaterialsService.materialsGrantMaterial({
+      ...researcherOptions(researcher),
+      path: { project_id },
+      body,
+    }),
+  revokeMaterialGrant: (
+    researcher: string,
+    project_id: string,
+    grant_id: string,
+  ) =>
+    ResearchMaterialsService.materialsRevokeMaterialGrant({
+      ...researcherOptions(researcher),
+      path: { project_id, grant_id },
+    }),
+  materialContext: async (
+    researcher: string,
+    project_id: string,
+    signal: AbortSignal,
+  ) =>
+    (
+      await ResearchMaterialsService.materialsListMaterialContext({
+        ...researcherOptions(researcher),
         path: { project_id },
         signal,
       })

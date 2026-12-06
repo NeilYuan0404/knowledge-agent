@@ -217,6 +217,7 @@ function PrivateWorkspace({
               researcher={researcher}
               key={`${current.id}/${selection.conversation ?? current.conversation_id}`}
               project={current}
+              projects={projects.data ?? []}
               conversation={selection.conversation ?? current.conversation_id}
               onSessionExpired={onSessionExpired}
             />

@@ -35,6 +35,28 @@ export type Body_login_login_access_token = {
 };
 
 /**
+ * Body_research-materials-upload_material
+ */
+export type Body_research_materials_upload_material = {
+    /**
+     * Request Id
+     */
+    request_id: string;
+    /**
+     * Kind
+     */
+    kind: 'protocol' | 'literature' | 'code' | 'dictionary' | 'aggregate';
+    /**
+     * Synthetic Only
+     */
+    synthetic_only: boolean;
+    /**
+     * File
+     */
+    file: Blob | File;
+};
+
+/**
  * ChatRequest
  */
 export type ChatRequest = {
@@ -42,6 +64,72 @@ export type ChatRequest = {
      * Messages
      */
     messages: Array<Message>;
+};
+
+/**
+ * ConfirmationInput
+ */
+export type ConfirmationInput = {
+    /**
+     * Request Id
+     */
+    request_id: string;
+    /**
+     * Expected Version
+     */
+    expected_version: number;
+    /**
+     * Proposal Ids
+     */
+    proposal_ids: Array<string>;
+};
+
+/**
+ * ConfirmationReceipt
+ */
+export type ConfirmationReceipt = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Researcher Id
+     */
+    researcher_id: string;
+    /**
+     * Version
+     */
+    version: number;
+    /**
+     * Confirmed At
+     */
+    confirmed_at: string;
+    /**
+     * Proposal Ids
+     */
+    proposal_ids: Array<string>;
+};
+
+/**
+ * ConfirmationView
+ */
+export type ConfirmationView = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Researcher Id
+     */
+    researcher_id: string;
+    /**
+     * Version
+     */
+    version: number;
+    /**
+     * Confirmed At
+     */
+    confirmed_at: string;
 };
 
 /**
@@ -59,6 +147,36 @@ export type ConversationView = {
 };
 
 /**
+ * DispatchExcerptView
+ */
+export type DispatchExcerptView = {
+    /**
+     * Origin Project Id
+     */
+    origin_project_id: string;
+    /**
+     * Material Id
+     */
+    material_id: string;
+    /**
+     * Filename
+     */
+    filename: string | null;
+    /**
+     * Locator
+     */
+    locator: string;
+    /**
+     * Text
+     */
+    text: string | null;
+    /**
+     * Grant Id
+     */
+    grant_id: string;
+};
+
+/**
  * Enrollment
  */
 export type Enrollment = {
@@ -70,6 +188,88 @@ export type Enrollment = {
      * Password
      */
     password: string;
+};
+
+/**
+ * GrantInput
+ */
+export type GrantInput = {
+    /**
+     * Origin Project Id
+     */
+    origin_project_id: string;
+    /**
+     * Material Id
+     */
+    material_id: string;
+    /**
+     * Locators
+     */
+    locators: Array<string>;
+    /**
+     * Request Id
+     */
+    request_id: string;
+    /**
+     * Recipient
+     */
+    recipient: string;
+};
+
+/**
+ * GrantView
+ */
+export type GrantView = {
+    /**
+     * Origin Project Id
+     */
+    origin_project_id: string;
+    /**
+     * Material Id
+     */
+    material_id: string;
+    /**
+     * Locators
+     */
+    locators: Array<string>;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Destination Project Id
+     */
+    destination_project_id: string;
+    /**
+     * Recipient
+     */
+    recipient: string;
+    /**
+     * Authorized At
+     */
+    authorized_at: string;
+    /**
+     * Revoked At
+     */
+    revoked_at: string | null;
+    /**
+     * In Flight
+     */
+    in_flight: boolean;
+};
+
+/**
+ * GrantsView
+ */
+export type GrantsView = {
+    /**
+     * Recipient
+     */
+    recipient: string | null;
+    /**
+     * Grants
+     */
+    grants: Array<GrantView>;
 };
 
 /**
@@ -85,6 +285,148 @@ export type HTTPValidationError = {
 export type JsonValue = unknown;
 
 /**
+ * LiteratureSearchView
+ */
+export type LiteratureSearchView = {
+    /**
+     * Query
+     */
+    query: string;
+    /**
+     * Service
+     */
+    service?: 'Europe PMC';
+    /**
+     * Parameters
+     */
+    parameters?: {
+        [key: string]: string;
+    };
+    /**
+     * Searched At
+     */
+    searched_at: string;
+    /**
+     * Status
+     */
+    status: 'completed' | 'empty' | 'partial' | 'unavailable' | 'rate_limited' | 'malformed';
+    /**
+     * Total Hits
+     */
+    total_hits?: number | null;
+    /**
+     * Omitted Records
+     */
+    omitted_records?: number;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Objective Id
+     */
+    objective_id: string;
+    /**
+     * Message Id
+     */
+    message_id: number;
+    /**
+     * Sources
+     */
+    sources: Array<LiteratureSourceView>;
+};
+
+/**
+ * LiteratureSourceView
+ */
+export type LiteratureSourceView = {
+    /**
+     * Source
+     */
+    source: string;
+    /**
+     * External Id
+     */
+    external_id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Url
+     */
+    url: string;
+    /**
+     * Pmid
+     */
+    pmid?: string | null;
+    /**
+     * Pmcid
+     */
+    pmcid?: string | null;
+    /**
+     * Doi
+     */
+    doi?: string | null;
+    /**
+     * Authors
+     */
+    authors?: string | null;
+    /**
+     * Journal
+     */
+    journal?: string | null;
+    /**
+     * Published
+     */
+    published?: string | null;
+    /**
+     * Version
+     */
+    version?: string | null;
+    /**
+     * Is Preprint
+     */
+    is_preprint?: boolean;
+    /**
+     * Access Level
+     */
+    access_level?: 'metadata' | 'abstract' | 'full_text';
+    /**
+     * Locators
+     */
+    locators?: Array<string>;
+    /**
+     * Limitations
+     */
+    limitations?: Array<'abstract_link_only' | 'full_text_not_available' | 'full_text_not_read' | 'full_text_unavailable' | 'full_text_malformed' | 'full_text_rights_unverified' | 'full_text_no_passage'>;
+    /**
+     * License
+     */
+    license?: string | null;
+    /**
+     * Reuse Allowed
+     */
+    reuse_allowed?: boolean;
+    /**
+     * Excerpt
+     */
+    excerpt?: string | null;
+    /**
+     * Excerpt Locator
+     */
+    excerpt_locator?: string | null;
+    /**
+     * Section Title
+     */
+    section_title?: string | null;
+    /**
+     * Id
+     */
+    id: string;
+};
+
+/**
  * Login
  */
 export type Login = {
@@ -92,6 +434,100 @@ export type Login = {
      * Email
      */
     email: string;
+};
+
+/**
+ * MaterialDispatchView
+ */
+export type MaterialDispatchView = {
+    /**
+     * Objective Id
+     */
+    objective_id: string;
+    /**
+     * Step
+     */
+    step: string;
+    /**
+     * Recipient
+     */
+    recipient: string;
+    /**
+     * Dispatch Started At
+     */
+    dispatch_started_at: string;
+    /**
+     * In Flight
+     */
+    in_flight: boolean;
+    /**
+     * Excerpts
+     */
+    excerpts: Array<DispatchExcerptView>;
+    /**
+     * Payload
+     */
+    payload: string | null;
+};
+
+/**
+ * MaterialExcerpt
+ */
+export type MaterialExcerpt = {
+    /**
+     * Locator
+     */
+    locator: string;
+    /**
+     * Text
+     */
+    text: string;
+    /**
+     * Outbound Eligible
+     */
+    outbound_eligible?: boolean;
+};
+
+/**
+ * MaterialView
+ */
+export type MaterialView = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Project Id
+     */
+    project_id: string;
+    /**
+     * Filename
+     */
+    filename: string;
+    /**
+     * Format
+     */
+    format: string;
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Limitation
+     */
+    limitation: string | null;
+    /**
+     * Size
+     */
+    size: number;
+    /**
+     * Excerpts
+     */
+    excerpts: Array<MaterialExcerpt>;
 };
 
 /**
@@ -116,6 +552,42 @@ export type MessageInput = {
      * Request Id
      */
     request_id: string;
+    /**
+     * Content
+     */
+    content: string;
+};
+
+/**
+ * MessageOrigin
+ */
+export type MessageOrigin = {
+    /**
+     * Conversation Id
+     */
+    conversation_id: string;
+    /**
+     * Message Id
+     */
+    message_id: number;
+};
+
+/**
+ * MessageOriginView
+ */
+export type MessageOriginView = {
+    /**
+     * Conversation Id
+     */
+    conversation_id: string;
+    /**
+     * Message Id
+     */
+    message_id: number;
+    /**
+     * Author
+     */
+    author: string;
     /**
      * Content
      */
@@ -260,6 +732,32 @@ export type ProjectInput = {
 };
 
 /**
+ * ProjectMemoryView
+ */
+export type ProjectMemoryView = {
+    /**
+     * Version
+     */
+    version: number;
+    /**
+     * Proposed
+     */
+    proposed?: Array<ProposalView>;
+    /**
+     * Confirmed
+     */
+    confirmed?: Array<ProposalView>;
+    /**
+     * Open Questions
+     */
+    open_questions?: Array<ProposalView>;
+    /**
+     * Available Sources
+     */
+    available_sources?: Array<SourceOption>;
+};
+
+/**
  * ProjectView
  */
 export type ProjectView = {
@@ -275,6 +773,61 @@ export type ProjectView = {
      * Conversation Id
      */
     conversation_id: string;
+};
+
+/**
+ * ProposalInput
+ */
+export type ProposalInput = {
+    /**
+     * Request Id
+     */
+    request_id: string;
+    /**
+     * Kind
+     */
+    kind: 'decision' | 'key_parameter' | 'protocol_change' | 'task_completion' | 'open_question';
+    /**
+     * Statement
+     */
+    statement: string;
+    /**
+     * Rationale
+     */
+    rationale?: string | null;
+    message: MessageOrigin;
+    /**
+     * Sources
+     */
+    sources?: Array<SourceOrigin>;
+};
+
+/**
+ * ProposalView
+ */
+export type ProposalView = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Kind
+     */
+    kind: 'decision' | 'key_parameter' | 'protocol_change' | 'task_completion' | 'open_question';
+    /**
+     * Statement
+     */
+    statement: string;
+    /**
+     * Rationale
+     */
+    rationale: string | null;
+    message: MessageOriginView;
+    /**
+     * Sources
+     */
+    sources: Array<SourceView>;
+    confirmation?: ConfirmationView | null;
 };
 
 /**
@@ -299,6 +852,88 @@ export type ResumeObjectiveInput = {
      * Content
      */
     content: string;
+};
+
+/**
+ * SourceOption
+ */
+export type SourceOption = {
+    /**
+     * Kind
+     */
+    kind: 'material' | 'literature';
+    /**
+     * Source Id
+     */
+    source_id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Locators
+     */
+    locators: Array<string>;
+    /**
+     * Access Level
+     */
+    access_level: string;
+};
+
+/**
+ * SourceOrigin
+ */
+export type SourceOrigin = {
+    /**
+     * Kind
+     */
+    kind: 'material' | 'literature';
+    /**
+     * Source Id
+     */
+    source_id: string;
+    /**
+     * Locator
+     */
+    locator?: string | null;
+};
+
+/**
+ * SourceView
+ */
+export type SourceView = {
+    /**
+     * Kind
+     */
+    kind: 'material' | 'literature';
+    /**
+     * Source Id
+     */
+    source_id: string;
+    /**
+     * Locator
+     */
+    locator?: string | null;
+    /**
+     * Title
+     */
+    title?: string | null;
+    /**
+     * Url
+     */
+    url?: string | null;
+    /**
+     * Access Level
+     */
+    access_level?: string | null;
+    /**
+     * Excerpt
+     */
+    excerpt?: string | null;
+    /**
+     * Available
+     */
+    available?: boolean;
 };
 
 /**
@@ -887,6 +1522,314 @@ export type researchProjectsAppendMessageResponses = {
 
 export type researchProjectsAppendMessageResponse = researchProjectsAppendMessageResponses[keyof researchProjectsAppendMessageResponses];
 
+export type researchMaterialsListMaterialsData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Researcher-Id
+         */
+        'x-researcher-id'?: string | null;
+    };
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/api/v1/research/projects/{project_id}/materials';
+};
+
+export type researchMaterialsListMaterialsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type researchMaterialsListMaterialsError = researchMaterialsListMaterialsErrors[keyof researchMaterialsListMaterialsErrors];
+
+export type researchMaterialsListMaterialsResponses = {
+    /**
+     * Response Research-Materials-List Materials
+     *
+     * Successful Response
+     */
+    200: Array<MaterialView>;
+};
+
+export type researchMaterialsListMaterialsResponse = researchMaterialsListMaterialsResponses[keyof researchMaterialsListMaterialsResponses];
+
+export type researchMaterialsUploadMaterialData = {
+    body: Body_research_materials_upload_material;
+    headers?: {
+        /**
+         * X-Researcher-Id
+         */
+        'x-researcher-id'?: string | null;
+    };
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/api/v1/research/projects/{project_id}/materials';
+};
+
+export type researchMaterialsUploadMaterialErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type researchMaterialsUploadMaterialError = researchMaterialsUploadMaterialErrors[keyof researchMaterialsUploadMaterialErrors];
+
+export type researchMaterialsUploadMaterialResponses = {
+    /**
+     * Successful Response
+     */
+    201: MaterialView;
+};
+
+export type researchMaterialsUploadMaterialResponse = researchMaterialsUploadMaterialResponses[keyof researchMaterialsUploadMaterialResponses];
+
+export type researchMaterialsDownloadMaterialData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Researcher-Id
+         */
+        'x-researcher-id'?: string | null;
+    };
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+        /**
+         * Material Id
+         */
+        material_id: string;
+    };
+    query?: never;
+    url: '/api/v1/research/projects/{project_id}/materials/{material_id}/file';
+};
+
+export type researchMaterialsDownloadMaterialErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type researchMaterialsDownloadMaterialError = researchMaterialsDownloadMaterialErrors[keyof researchMaterialsDownloadMaterialErrors];
+
+export type researchMaterialsDownloadMaterialResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type researchMaterialsListMaterialGrantsData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Researcher-Id
+         */
+        'x-researcher-id'?: string | null;
+    };
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/api/v1/research/projects/{project_id}/material-grants';
+};
+
+export type researchMaterialsListMaterialGrantsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type researchMaterialsListMaterialGrantsError = researchMaterialsListMaterialGrantsErrors[keyof researchMaterialsListMaterialGrantsErrors];
+
+export type researchMaterialsListMaterialGrantsResponses = {
+    /**
+     * Successful Response
+     */
+    200: GrantsView;
+};
+
+export type researchMaterialsListMaterialGrantsResponse = researchMaterialsListMaterialGrantsResponses[keyof researchMaterialsListMaterialGrantsResponses];
+
+export type researchMaterialsGrantMaterialData = {
+    body: GrantInput;
+    headers?: {
+        /**
+         * X-Researcher-Id
+         */
+        'x-researcher-id'?: string | null;
+    };
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/api/v1/research/projects/{project_id}/material-grants';
+};
+
+export type researchMaterialsGrantMaterialErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type researchMaterialsGrantMaterialError = researchMaterialsGrantMaterialErrors[keyof researchMaterialsGrantMaterialErrors];
+
+export type researchMaterialsGrantMaterialResponses = {
+    /**
+     * Successful Response
+     */
+    201: GrantView;
+};
+
+export type researchMaterialsGrantMaterialResponse = researchMaterialsGrantMaterialResponses[keyof researchMaterialsGrantMaterialResponses];
+
+export type researchMaterialsRevokeMaterialGrantData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Researcher-Id
+         */
+        'x-researcher-id'?: string | null;
+    };
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+        /**
+         * Grant Id
+         */
+        grant_id: string;
+    };
+    query?: never;
+    url: '/api/v1/research/projects/{project_id}/material-grants/{grant_id}/revoke';
+};
+
+export type researchMaterialsRevokeMaterialGrantErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type researchMaterialsRevokeMaterialGrantError = researchMaterialsRevokeMaterialGrantErrors[keyof researchMaterialsRevokeMaterialGrantErrors];
+
+export type researchMaterialsRevokeMaterialGrantResponses = {
+    /**
+     * Successful Response
+     */
+    200: GrantView;
+};
+
+export type researchMaterialsRevokeMaterialGrantResponse = researchMaterialsRevokeMaterialGrantResponses[keyof researchMaterialsRevokeMaterialGrantResponses];
+
+export type researchMaterialsListMaterialContextData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Researcher-Id
+         */
+        'x-researcher-id'?: string | null;
+    };
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/api/v1/research/projects/{project_id}/material-context';
+};
+
+export type researchMaterialsListMaterialContextErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type researchMaterialsListMaterialContextError = researchMaterialsListMaterialContextErrors[keyof researchMaterialsListMaterialContextErrors];
+
+export type researchMaterialsListMaterialContextResponses = {
+    /**
+     * Response Research-Materials-List Material Context
+     *
+     * Successful Response
+     */
+    200: Array<MaterialDispatchView>;
+};
+
+export type researchMaterialsListMaterialContextResponse = researchMaterialsListMaterialContextResponses[keyof researchMaterialsListMaterialContextResponses];
+
+export type researchMaterialsReadObjectiveMaterialContextData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Researcher-Id
+         */
+        'x-researcher-id'?: string | null;
+    };
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+        /**
+         * Conversation Id
+         */
+        conversation_id: string;
+        /**
+         * Objective Id
+         */
+        objective_id: string;
+    };
+    query?: never;
+    url: '/api/v1/research/projects/{project_id}/conversations/{conversation_id}/objectives/{objective_id}/material-context';
+};
+
+export type researchMaterialsReadObjectiveMaterialContextErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type researchMaterialsReadObjectiveMaterialContextError = researchMaterialsReadObjectiveMaterialContextErrors[keyof researchMaterialsReadObjectiveMaterialContextErrors];
+
+export type researchMaterialsReadObjectiveMaterialContextResponses = {
+    /**
+     * Response Research-Materials-Read Objective Material Context
+     *
+     * Successful Response
+     */
+    200: Array<MaterialDispatchView>;
+};
+
+export type researchMaterialsReadObjectiveMaterialContextResponse = researchMaterialsReadObjectiveMaterialContextResponses[keyof researchMaterialsReadObjectiveMaterialContextResponses];
+
 export type researchObjectivesReadObjectiveWorkspaceData = {
     body?: never;
     headers?: {
@@ -1147,3 +2090,189 @@ export type researchObjectivesResumeObjectiveResponses = {
 };
 
 export type researchObjectivesResumeObjectiveResponse = researchObjectivesResumeObjectiveResponses[keyof researchObjectivesResumeObjectiveResponses];
+
+export type researchLiteratureListLiteratureSearchesData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Researcher-Id
+         */
+        'x-researcher-id'?: string | null;
+    };
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/api/v1/research/projects/{project_id}/literature/searches';
+};
+
+export type researchLiteratureListLiteratureSearchesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type researchLiteratureListLiteratureSearchesError = researchLiteratureListLiteratureSearchesErrors[keyof researchLiteratureListLiteratureSearchesErrors];
+
+export type researchLiteratureListLiteratureSearchesResponses = {
+    /**
+     * Response Research-Literature-List Literature Searches
+     *
+     * Successful Response
+     */
+    200: Array<LiteratureSearchView>;
+};
+
+export type researchLiteratureListLiteratureSearchesResponse = researchLiteratureListLiteratureSearchesResponses[keyof researchLiteratureListLiteratureSearchesResponses];
+
+export type researchLiteratureReadLiteratureSourceData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Researcher-Id
+         */
+        'x-researcher-id'?: string | null;
+    };
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+        /**
+         * Source Id
+         */
+        source_id: string;
+    };
+    query?: never;
+    url: '/api/v1/research/projects/{project_id}/literature/sources/{source_id}';
+};
+
+export type researchLiteratureReadLiteratureSourceErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type researchLiteratureReadLiteratureSourceError = researchLiteratureReadLiteratureSourceErrors[keyof researchLiteratureReadLiteratureSourceErrors];
+
+export type researchLiteratureReadLiteratureSourceResponses = {
+    /**
+     * Successful Response
+     */
+    200: LiteratureSourceView;
+};
+
+export type researchLiteratureReadLiteratureSourceResponse = researchLiteratureReadLiteratureSourceResponses[keyof researchLiteratureReadLiteratureSourceResponses];
+
+export type researchMemoryReadProjectMemoryData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Researcher-Id
+         */
+        'x-researcher-id'?: string | null;
+    };
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/api/v1/research/projects/{project_id}/memory';
+};
+
+export type researchMemoryReadProjectMemoryErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type researchMemoryReadProjectMemoryError = researchMemoryReadProjectMemoryErrors[keyof researchMemoryReadProjectMemoryErrors];
+
+export type researchMemoryReadProjectMemoryResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProjectMemoryView;
+};
+
+export type researchMemoryReadProjectMemoryResponse = researchMemoryReadProjectMemoryResponses[keyof researchMemoryReadProjectMemoryResponses];
+
+export type researchMemoryRecordProposalData = {
+    body: ProposalInput;
+    headers?: {
+        /**
+         * X-Researcher-Id
+         */
+        'x-researcher-id'?: string | null;
+    };
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/api/v1/research/projects/{project_id}/memory/proposals';
+};
+
+export type researchMemoryRecordProposalErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type researchMemoryRecordProposalError = researchMemoryRecordProposalErrors[keyof researchMemoryRecordProposalErrors];
+
+export type researchMemoryRecordProposalResponses = {
+    /**
+     * Successful Response
+     */
+    201: ProposalView;
+};
+
+export type researchMemoryRecordProposalResponse = researchMemoryRecordProposalResponses[keyof researchMemoryRecordProposalResponses];
+
+export type researchMemoryConfirmProposalsData = {
+    body: ConfirmationInput;
+    headers?: {
+        /**
+         * X-Researcher-Id
+         */
+        'x-researcher-id'?: string | null;
+    };
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/api/v1/research/projects/{project_id}/memory/confirmations';
+};
+
+export type researchMemoryConfirmProposalsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type researchMemoryConfirmProposalsError = researchMemoryConfirmProposalsErrors[keyof researchMemoryConfirmProposalsErrors];
+
+export type researchMemoryConfirmProposalsResponses = {
+    /**
+     * Successful Response
+     */
+    201: ConfirmationReceipt;
+};
+
+export type researchMemoryConfirmProposalsResponse = researchMemoryConfirmProposalsResponses[keyof researchMemoryConfirmProposalsResponses];

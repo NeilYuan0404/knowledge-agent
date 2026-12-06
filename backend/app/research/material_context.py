@@ -85,7 +85,8 @@ def authorized_grant(
             col(ResearchMaterialGrant.revoked_at).is_(None),
         )
         .order_by(
-            col(ResearchMaterialGrant.authorized_at).desc(), ResearchMaterialGrant.id
+            col(ResearchMaterialGrant.authorized_at).desc(),
+            col(ResearchMaterialGrant.id),
         )
     )
     return next(
@@ -137,7 +138,7 @@ def with_material_context(
             raise unavailable
         locked[material.id] = material
 
-    dispatched = []
+    dispatched: list[DispatchedMaterialExcerpt] = []
     for selection in selections:
         material = locked[selection.material_id]
         grant = authorized_grant(

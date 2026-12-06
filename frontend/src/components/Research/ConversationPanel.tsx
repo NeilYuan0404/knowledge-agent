@@ -1,12 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useRef, useState } from "react"
-import type { ProjectView as Project } from "@/client"
+import type { GrantView, ProjectView as Project } from "@/client"
 import { Button } from "@/components/ui/button"
 import { LoadingButton } from "@/components/ui/loading-button"
 import { literatureQueryKey } from "@/lib/literatureSources"
 import { randomId } from "@/lib/randomId"
 import { researchApi, researchStatus } from "@/lib/researchApi"
 import { LiteratureResult } from "./LiteratureResult"
+import { MaterialsPanel } from "./MaterialsPanel"
 import { ObjectivePanel } from "./ObjectivePanel"
 import { researchTextArea } from "./ProjectEditor"
 import { ProjectMemoryPanel } from "./ProjectMemoryPanel"
@@ -14,11 +15,13 @@ import { ProjectMemoryPanel } from "./ProjectMemoryPanel"
 export function ConversationPanel({
   researcher,
   project,
+  projects,
   conversation,
   onSessionExpired,
 }: {
   researcher: string
   project: Project
+  projects: Project[]
   conversation: string
   onSessionExpired: () => void
 }) {
@@ -41,6 +44,7 @@ export function ConversationPanel({
   const literatureByMessage = new Map(
     literature.data?.map((search) => [search.message_id, search]),
   )
+  const [materialSelections, setMaterialSelections] = useState<GrantView[]>([])
   const [content, setContent] = useState("")
   const [pending, setPending] = useState(false)
   const [error, setError] = useState("")
@@ -115,7 +119,17 @@ export function ConversationPanel({
         messages={query.data.messages}
         onSessionExpired={onSessionExpired}
       />
+      <MaterialsPanel
+        researcher={researcher}
+        projectId={project.id}
+        projects={projects}
+        selections={materialSelections}
+        onSelectionsChange={setMaterialSelections}
+        onSessionExpired={onSessionExpired}
+      />
       <ObjectivePanel
+        materialSelections={materialSelections}
+        onMaterialsUsed={() => setMaterialSelections([])}
         researcher={researcher}
         projectId={project.id}
         conversationId={conversation}

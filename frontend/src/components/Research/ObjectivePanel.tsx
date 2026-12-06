@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useRef, useState } from "react"
-import type { ObjectiveView, ObjectiveWorkspaceView } from "@/client"
+import type { GrantView, ObjectiveView, ObjectiveWorkspaceView } from "@/client"
 import { Button } from "@/components/ui/button"
 import { LoadingButton } from "@/components/ui/loading-button"
 import { literatureQueryKey } from "@/lib/literatureSources"
@@ -43,11 +43,15 @@ export function ObjectivePanel({
   projectId,
   conversationId,
   onSessionExpired,
+  materialSelections,
+  onMaterialsUsed,
 }: {
   researcher: string
   projectId: string
   conversationId: string
   onSessionExpired: () => void
+  materialSelections: GrantView[]
+  onMaterialsUsed: () => void
 }) {
   const queryClient = useQueryClient()
   const key = ["research", researcher, "objective", projectId, conversationId]
@@ -84,6 +88,12 @@ export function ObjectivePanel({
 
   useEffect(() => {
     if (!latest?.id) return
+    void queryClient.invalidateQueries({
+      queryKey: ["research", researcher, "material-context", projectId],
+    })
+    void queryClient.invalidateQueries({
+      queryKey: ["research", researcher, "material-grants", projectId],
+    })
     if (latest.status === "completed" || latest.status === "failed") {
       void queryClient.invalidateQueries({
         queryKey: [
@@ -118,6 +128,9 @@ export function ObjectivePanel({
       action === "start" || action === "resume" ? text : null,
       action === "start" ? kind : null,
       action === "start" && isLiterature ? publicQuery.trim() : null,
+      action === "start" && !isLiterature
+        ? materialSelections.map((grant) => grant.id)
+        : null,
     ])
     if (attempt.current?.action !== signature) {
       attempt.current = { action: signature, requestId: randomId() }
@@ -137,7 +150,15 @@ export function ObjectivePanel({
                 public_query: publicQuery.trim(),
                 approved_public_query: approved,
               }
-            : undefined,
+            : {
+                material_selections: materialSelections.map(
+                  ({ origin_project_id, material_id, locators }) => ({
+                    origin_project_id,
+                    material_id,
+                    locators,
+                  }),
+                ),
+              },
         })
       } else {
         if (!latest) return
@@ -160,6 +181,7 @@ export function ObjectivePanel({
         }
       }
       if (action === "start" || action === "resume") setContent("")
+      if (action === "start" && !isLiterature) onMaterialsUsed()
       if (action === "start" && isLiterature) {
         setPublicQuery("")
         setApproved(false)
