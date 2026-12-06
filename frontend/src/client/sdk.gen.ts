@@ -2,7 +2,7 @@
 
 import { type Client, formDataBodySerializer, type Options as Options2, type TDataShape, urlSearchParamsBodySerializer } from './client';
 import { client } from './client.gen';
-import type { chatChatData, chatChatErrors, chatChatResponses, loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginTestTokenData, loginTestTokenResponses, researchAuthCheckSessionData, researchAuthCheckSessionErrors, researchAuthCheckSessionResponses, researchAuthEnrollData, researchAuthEnrollErrors, researchAuthEnrollResponses, researchAuthLoginData, researchAuthLoginErrors, researchAuthLoginResponses, researchAuthLogoutData, researchAuthLogoutErrors, researchAuthLogoutResponses, researchLiteratureListLiteratureSearchesData, researchLiteratureListLiteratureSearchesErrors, researchLiteratureListLiteratureSearchesResponses, researchLiteratureReadLiteratureSourceData, researchLiteratureReadLiteratureSourceErrors, researchLiteratureReadLiteratureSourceResponses, researchMaterialsDownloadMaterialData, researchMaterialsDownloadMaterialErrors, researchMaterialsDownloadMaterialResponses, researchMaterialsGrantMaterialData, researchMaterialsGrantMaterialErrors, researchMaterialsGrantMaterialResponses, researchMaterialsListMaterialContextData, researchMaterialsListMaterialContextErrors, researchMaterialsListMaterialContextResponses, researchMaterialsListMaterialGrantsData, researchMaterialsListMaterialGrantsErrors, researchMaterialsListMaterialGrantsResponses, researchMaterialsListMaterialsData, researchMaterialsListMaterialsErrors, researchMaterialsListMaterialsResponses, researchMaterialsReadObjectiveMaterialContextData, researchMaterialsReadObjectiveMaterialContextErrors, researchMaterialsReadObjectiveMaterialContextResponses, researchMaterialsRevokeMaterialGrantData, researchMaterialsRevokeMaterialGrantErrors, researchMaterialsRevokeMaterialGrantResponses, researchMaterialsUploadMaterialData, researchMaterialsUploadMaterialErrors, researchMaterialsUploadMaterialResponses, researchMemoryConfirmProposalsData, researchMemoryConfirmProposalsErrors, researchMemoryConfirmProposalsResponses, researchMemoryReadProjectMemoryData, researchMemoryReadProjectMemoryErrors, researchMemoryReadProjectMemoryResponses, researchMemoryRecordProposalData, researchMemoryRecordProposalErrors, researchMemoryRecordProposalResponses, researchObjectivesReadObjectiveData, researchObjectivesReadObjectiveErrors, researchObjectivesReadObjectiveResponses, researchObjectivesReadObjectiveWorkspaceData, researchObjectivesReadObjectiveWorkspaceErrors, researchObjectivesReadObjectiveWorkspaceResponses, researchObjectivesResumeObjectiveData, researchObjectivesResumeObjectiveErrors, researchObjectivesResumeObjectiveResponses, researchObjectivesRetryObjectiveData, researchObjectivesRetryObjectiveErrors, researchObjectivesRetryObjectiveResponses, researchObjectivesStartObjectiveData, researchObjectivesStartObjectiveErrors, researchObjectivesStartObjectiveResponses, researchObjectivesStopObjectiveData, researchObjectivesStopObjectiveErrors, researchObjectivesStopObjectiveResponses, researchProjectsAppendMessageData, researchProjectsAppendMessageErrors, researchProjectsAppendMessageResponses, researchProjectsCreateProjectData, researchProjectsCreateProjectErrors, researchProjectsCreateProjectResponses, researchProjectsListProjectsData, researchProjectsListProjectsErrors, researchProjectsListProjectsResponses, researchProjectsReadConversationData, researchProjectsReadConversationErrors, researchProjectsReadConversationResponses, researchProjectsReadProjectData, researchProjectsReadProjectErrors, researchProjectsReadProjectResponses, usersReadUserMeData, usersReadUserMeResponses, usersUpdatePasswordMeData, usersUpdatePasswordMeErrors, usersUpdatePasswordMeResponses, usersUpdateUserMeData, usersUpdateUserMeErrors, usersUpdateUserMeResponses, utilsHealthCheckData, utilsHealthCheckResponses } from './types.gen';
+import type { chatChatData, chatChatErrors, chatChatResponses, loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginTestTokenData, loginTestTokenResponses, researchAuthCheckSessionData, researchAuthCheckSessionErrors, researchAuthCheckSessionResponses, researchAuthEnrollData, researchAuthEnrollErrors, researchAuthEnrollResponses, researchAuthLoginData, researchAuthLoginErrors, researchAuthLoginResponses, researchAuthLogoutData, researchAuthLogoutErrors, researchAuthLogoutResponses, researchLiteratureListLiteratureSearchesData, researchLiteratureListLiteratureSearchesErrors, researchLiteratureListLiteratureSearchesResponses, researchLiteratureReadLiteratureSourceData, researchLiteratureReadLiteratureSourceErrors, researchLiteratureReadLiteratureSourceResponses, researchMaterialsDownloadMaterialData, researchMaterialsDownloadMaterialErrors, researchMaterialsDownloadMaterialResponses, researchMaterialsGrantMaterialData, researchMaterialsGrantMaterialErrors, researchMaterialsGrantMaterialResponses, researchMaterialsListMaterialContextData, researchMaterialsListMaterialContextErrors, researchMaterialsListMaterialContextResponses, researchMaterialsListMaterialGrantsData, researchMaterialsListMaterialGrantsErrors, researchMaterialsListMaterialGrantsResponses, researchMaterialsListMaterialsData, researchMaterialsListMaterialsErrors, researchMaterialsListMaterialsResponses, researchMaterialsReadObjectiveMaterialContextData, researchMaterialsReadObjectiveMaterialContextErrors, researchMaterialsReadObjectiveMaterialContextResponses, researchMaterialsRevokeMaterialGrantData, researchMaterialsRevokeMaterialGrantErrors, researchMaterialsRevokeMaterialGrantResponses, researchMaterialsUploadMaterialData, researchMaterialsUploadMaterialErrors, researchMaterialsUploadMaterialResponses, researchMemoryConfirmProposalsData, researchMemoryConfirmProposalsErrors, researchMemoryConfirmProposalsResponses, researchMemoryReadProjectMemoryData, researchMemoryReadProjectMemoryErrors, researchMemoryReadProjectMemoryResponses, researchMemoryRecordProposalData, researchMemoryRecordProposalErrors, researchMemoryRecordProposalResponses, researchObjectivesReadObjectiveData, researchObjectivesReadObjectiveErrors, researchObjectivesReadObjectiveResponses, researchObjectivesReadObjectiveWorkspaceData, researchObjectivesReadObjectiveWorkspaceErrors, researchObjectivesReadObjectiveWorkspaceResponses, researchObjectivesResumeObjectiveData, researchObjectivesResumeObjectiveErrors, researchObjectivesResumeObjectiveResponses, researchObjectivesRetryObjectiveData, researchObjectivesRetryObjectiveErrors, researchObjectivesRetryObjectiveResponses, researchObjectivesStartObjectiveData, researchObjectivesStartObjectiveErrors, researchObjectivesStartObjectiveResponses, researchObjectivesStopObjectiveData, researchObjectivesStopObjectiveErrors, researchObjectivesStopObjectiveResponses, researchOutputsApplyProposalData, researchOutputsApplyProposalErrors, researchOutputsApplyProposalResponses, researchOutputsListOutputsData, researchOutputsListOutputsErrors, researchOutputsListOutputsResponses, researchOutputsReadOutputData, researchOutputsReadOutputErrors, researchOutputsReadOutputResponses, researchOutputsRestoreRevisionData, researchOutputsRestoreRevisionErrors, researchOutputsRestoreRevisionResponses, researchOutputsReviewRevisionData, researchOutputsReviewRevisionErrors, researchOutputsReviewRevisionResponses, researchOutputsSaveEditData, researchOutputsSaveEditErrors, researchOutputsSaveEditResponses, researchOutputsStartOutputData, researchOutputsStartOutputErrors, researchOutputsStartOutputResponses, researchProjectsAppendMessageData, researchProjectsAppendMessageErrors, researchProjectsAppendMessageResponses, researchProjectsCreateProjectData, researchProjectsCreateProjectErrors, researchProjectsCreateProjectResponses, researchProjectsListProjectsData, researchProjectsListProjectsErrors, researchProjectsListProjectsResponses, researchProjectsReadConversationData, researchProjectsReadConversationErrors, researchProjectsReadConversationResponses, researchProjectsReadProjectData, researchProjectsReadProjectErrors, researchProjectsReadProjectResponses, usersReadUserMeData, usersReadUserMeResponses, usersUpdatePasswordMeData, usersUpdatePasswordMeErrors, usersUpdatePasswordMeResponses, usersUpdateUserMeData, usersUpdateUserMeErrors, usersUpdateUserMeResponses, utilsHealthCheckData, utilsHealthCheckResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -486,6 +486,105 @@ export class ResearchMemoryService {
         return (options.client ?? client).post<researchMemoryConfirmProposalsResponses, researchMemoryConfirmProposalsErrors, ThrowOnError>({
             responseType: 'json',
             url: '/api/v1/research/projects/{project_id}/memory/confirmations',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+}
+
+export class ResearchOutputsService {
+    /**
+     * List Outputs
+     */
+    public static outputsListOutputs<ThrowOnError extends boolean = true>(options: Options<researchOutputsListOutputsData, ThrowOnError>) {
+        return (options.client ?? client).get<researchOutputsListOutputsResponses, researchOutputsListOutputsErrors, ThrowOnError>({
+            responseType: 'json',
+            url: '/api/v1/research/projects/{project_id}/outputs',
+            ...options
+        });
+    }
+    
+    /**
+     * Start Output
+     */
+    public static outputsStartOutput<ThrowOnError extends boolean = true>(options: Options<researchOutputsStartOutputData, ThrowOnError>) {
+        return (options.client ?? client).post<researchOutputsStartOutputResponses, researchOutputsStartOutputErrors, ThrowOnError>({
+            responseType: 'json',
+            url: '/api/v1/research/projects/{project_id}/outputs',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+    
+    /**
+     * Read Output
+     */
+    public static outputsReadOutput<ThrowOnError extends boolean = true>(options: Options<researchOutputsReadOutputData, ThrowOnError>) {
+        return (options.client ?? client).get<researchOutputsReadOutputResponses, researchOutputsReadOutputErrors, ThrowOnError>({
+            responseType: 'json',
+            url: '/api/v1/research/projects/{project_id}/outputs/{output_id}',
+            ...options
+        });
+    }
+    
+    /**
+     * Save Edit
+     */
+    public static outputsSaveEdit<ThrowOnError extends boolean = true>(options: Options<researchOutputsSaveEditData, ThrowOnError>) {
+        return (options.client ?? client).post<researchOutputsSaveEditResponses, researchOutputsSaveEditErrors, ThrowOnError>({
+            responseType: 'json',
+            url: '/api/v1/research/projects/{project_id}/outputs/{output_id}/edits',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+    
+    /**
+     * Apply Proposal
+     */
+    public static outputsApplyProposal<ThrowOnError extends boolean = true>(options: Options<researchOutputsApplyProposalData, ThrowOnError>) {
+        return (options.client ?? client).post<researchOutputsApplyProposalResponses, researchOutputsApplyProposalErrors, ThrowOnError>({
+            responseType: 'json',
+            url: '/api/v1/research/projects/{project_id}/outputs/{output_id}/applications',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+    
+    /**
+     * Restore Revision
+     */
+    public static outputsRestoreRevision<ThrowOnError extends boolean = true>(options: Options<researchOutputsRestoreRevisionData, ThrowOnError>) {
+        return (options.client ?? client).post<researchOutputsRestoreRevisionResponses, researchOutputsRestoreRevisionErrors, ThrowOnError>({
+            responseType: 'json',
+            url: '/api/v1/research/projects/{project_id}/outputs/{output_id}/restorations',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+    
+    /**
+     * Review Revision
+     */
+    public static outputsReviewRevision<ThrowOnError extends boolean = true>(options: Options<researchOutputsReviewRevisionData, ThrowOnError>) {
+        return (options.client ?? client).post<researchOutputsReviewRevisionResponses, researchOutputsReviewRevisionErrors, ThrowOnError>({
+            responseType: 'json',
+            url: '/api/v1/research/projects/{project_id}/outputs/{output_id}/reviews',
             ...options,
             headers: {
                 'Content-Type': 'application/json',

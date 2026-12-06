@@ -67,6 +67,52 @@ export type ChatRequest = {
 };
 
 /**
+ * CitationView
+ */
+export type CitationView = {
+    /**
+     * Kind
+     */
+    kind: 'material' | 'literature';
+    /**
+     * Source Id
+     */
+    source_id: string;
+    /**
+     * Locator
+     */
+    locator?: string | null;
+    /**
+     * Title
+     */
+    title?: string | null;
+    /**
+     * Url
+     */
+    url?: string | null;
+    /**
+     * Access Level
+     */
+    access_level?: string | null;
+    /**
+     * Excerpt
+     */
+    excerpt?: string | null;
+    /**
+     * Available
+     */
+    available?: boolean;
+    /**
+     * Origin Project Id
+     */
+    origin_project_id: string;
+    /**
+     * Label
+     */
+    label: string;
+};
+
+/**
  * ConfirmationInput
  */
 export type ConfirmationInput = {
@@ -174,6 +220,24 @@ export type DispatchExcerptView = {
      * Grant Id
      */
     grant_id: string;
+};
+
+/**
+ * EditInput
+ */
+export type EditInput = {
+    /**
+     * Request Id
+     */
+    request_id: string;
+    /**
+     * Expected Revision
+     */
+    expected_revision: string;
+    /**
+     * Content
+     */
+    content: string;
 };
 
 /**
@@ -714,6 +778,89 @@ export type ObjectiveWorkspaceView = {
 };
 
 /**
+ * OutputInput
+ */
+export type OutputInput = {
+    /**
+     * Request Id
+     */
+    request_id: string;
+    /**
+     * Kind
+     */
+    kind: 'protocol' | 'analysis_plan' | 'r_script';
+    /**
+     * Language
+     */
+    language?: string;
+    /**
+     * Title
+     */
+    title?: string | null;
+};
+
+/**
+ * OutputSummary
+ */
+export type OutputSummary = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Kind
+     */
+    kind: 'protocol' | 'analysis_plan' | 'r_script';
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Language
+     */
+    language: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
+ * OutputView
+ */
+export type OutputView = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Kind
+     */
+    kind: 'protocol' | 'analysis_plan' | 'r_script';
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Language
+     */
+    language: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    current: RevisionView;
+    /**
+     * Accepted Revision Id
+     */
+    accepted_revision_id: string | null;
+    /**
+     * Revisions
+     */
+    revisions: Array<RevisionView>;
+};
+
+/**
  * ProjectInput
  */
 export type ProjectInput = {
@@ -855,6 +1002,78 @@ export type ResumeObjectiveInput = {
 };
 
 /**
+ * ReviewInput
+ */
+export type ReviewInput = {
+    /**
+     * Request Id
+     */
+    request_id: string;
+    /**
+     * Expected Revision
+     */
+    expected_revision: string;
+    /**
+     * Revision Id
+     */
+    revision_id: string;
+    /**
+     * Reviewed
+     */
+    reviewed: true;
+};
+
+/**
+ * RevisionView
+ */
+export type RevisionView = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Number
+     */
+    number: number;
+    /**
+     * Kind
+     */
+    kind: 'researcher' | 'proposal' | 'applied' | 'restored';
+    /**
+     * Base Id
+     */
+    base_id: string | null;
+    /**
+     * Source Revision Id
+     */
+    source_revision_id: string | null;
+    /**
+     * Content
+     */
+    content: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Reviewed By
+     */
+    reviewed_by: string | null;
+    /**
+     * Reviewed At
+     */
+    reviewed_at: string | null;
+    /**
+     * Citations
+     */
+    citations: Array<CitationView>;
+    /**
+     * Unresolved Citations
+     */
+    unresolved_citations: Array<string>;
+};
+
+/**
  * SourceOption
  */
 export type SourceOption = {
@@ -992,6 +1211,24 @@ export type Usage = {
      * Reset At
      */
     reset_at: string;
+};
+
+/**
+ * UseRevisionInput
+ */
+export type UseRevisionInput = {
+    /**
+     * Request Id
+     */
+    request_id: string;
+    /**
+     * Expected Revision
+     */
+    expected_revision: string;
+    /**
+     * Revision Id
+     */
+    revision_id: string;
 };
 
 /**
@@ -2276,3 +2513,277 @@ export type researchMemoryConfirmProposalsResponses = {
 };
 
 export type researchMemoryConfirmProposalsResponse = researchMemoryConfirmProposalsResponses[keyof researchMemoryConfirmProposalsResponses];
+
+export type researchOutputsListOutputsData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Researcher-Id
+         */
+        'x-researcher-id'?: string | null;
+    };
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/api/v1/research/projects/{project_id}/outputs';
+};
+
+export type researchOutputsListOutputsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type researchOutputsListOutputsError = researchOutputsListOutputsErrors[keyof researchOutputsListOutputsErrors];
+
+export type researchOutputsListOutputsResponses = {
+    /**
+     * Response Research-Outputs-List Outputs
+     *
+     * Successful Response
+     */
+    200: Array<OutputSummary>;
+};
+
+export type researchOutputsListOutputsResponse = researchOutputsListOutputsResponses[keyof researchOutputsListOutputsResponses];
+
+export type researchOutputsStartOutputData = {
+    body: OutputInput;
+    headers?: {
+        /**
+         * X-Researcher-Id
+         */
+        'x-researcher-id'?: string | null;
+    };
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/api/v1/research/projects/{project_id}/outputs';
+};
+
+export type researchOutputsStartOutputErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type researchOutputsStartOutputError = researchOutputsStartOutputErrors[keyof researchOutputsStartOutputErrors];
+
+export type researchOutputsStartOutputResponses = {
+    /**
+     * Successful Response
+     */
+    201: OutputView;
+};
+
+export type researchOutputsStartOutputResponse = researchOutputsStartOutputResponses[keyof researchOutputsStartOutputResponses];
+
+export type researchOutputsReadOutputData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Researcher-Id
+         */
+        'x-researcher-id'?: string | null;
+    };
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+        /**
+         * Output Id
+         */
+        output_id: string;
+    };
+    query?: never;
+    url: '/api/v1/research/projects/{project_id}/outputs/{output_id}';
+};
+
+export type researchOutputsReadOutputErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type researchOutputsReadOutputError = researchOutputsReadOutputErrors[keyof researchOutputsReadOutputErrors];
+
+export type researchOutputsReadOutputResponses = {
+    /**
+     * Successful Response
+     */
+    200: OutputView;
+};
+
+export type researchOutputsReadOutputResponse = researchOutputsReadOutputResponses[keyof researchOutputsReadOutputResponses];
+
+export type researchOutputsSaveEditData = {
+    body: EditInput;
+    headers?: {
+        /**
+         * X-Researcher-Id
+         */
+        'x-researcher-id'?: string | null;
+    };
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+        /**
+         * Output Id
+         */
+        output_id: string;
+    };
+    query?: never;
+    url: '/api/v1/research/projects/{project_id}/outputs/{output_id}/edits';
+};
+
+export type researchOutputsSaveEditErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type researchOutputsSaveEditError = researchOutputsSaveEditErrors[keyof researchOutputsSaveEditErrors];
+
+export type researchOutputsSaveEditResponses = {
+    /**
+     * Successful Response
+     */
+    201: RevisionView;
+};
+
+export type researchOutputsSaveEditResponse = researchOutputsSaveEditResponses[keyof researchOutputsSaveEditResponses];
+
+export type researchOutputsApplyProposalData = {
+    body: UseRevisionInput;
+    headers?: {
+        /**
+         * X-Researcher-Id
+         */
+        'x-researcher-id'?: string | null;
+    };
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+        /**
+         * Output Id
+         */
+        output_id: string;
+    };
+    query?: never;
+    url: '/api/v1/research/projects/{project_id}/outputs/{output_id}/applications';
+};
+
+export type researchOutputsApplyProposalErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type researchOutputsApplyProposalError = researchOutputsApplyProposalErrors[keyof researchOutputsApplyProposalErrors];
+
+export type researchOutputsApplyProposalResponses = {
+    /**
+     * Successful Response
+     */
+    201: RevisionView;
+};
+
+export type researchOutputsApplyProposalResponse = researchOutputsApplyProposalResponses[keyof researchOutputsApplyProposalResponses];
+
+export type researchOutputsRestoreRevisionData = {
+    body: UseRevisionInput;
+    headers?: {
+        /**
+         * X-Researcher-Id
+         */
+        'x-researcher-id'?: string | null;
+    };
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+        /**
+         * Output Id
+         */
+        output_id: string;
+    };
+    query?: never;
+    url: '/api/v1/research/projects/{project_id}/outputs/{output_id}/restorations';
+};
+
+export type researchOutputsRestoreRevisionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type researchOutputsRestoreRevisionError = researchOutputsRestoreRevisionErrors[keyof researchOutputsRestoreRevisionErrors];
+
+export type researchOutputsRestoreRevisionResponses = {
+    /**
+     * Successful Response
+     */
+    201: RevisionView;
+};
+
+export type researchOutputsRestoreRevisionResponse = researchOutputsRestoreRevisionResponses[keyof researchOutputsRestoreRevisionResponses];
+
+export type researchOutputsReviewRevisionData = {
+    body: ReviewInput;
+    headers?: {
+        /**
+         * X-Researcher-Id
+         */
+        'x-researcher-id'?: string | null;
+    };
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+        /**
+         * Output Id
+         */
+        output_id: string;
+    };
+    query?: never;
+    url: '/api/v1/research/projects/{project_id}/outputs/{output_id}/reviews';
+};
+
+export type researchOutputsReviewRevisionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type researchOutputsReviewRevisionError = researchOutputsReviewRevisionErrors[keyof researchOutputsReviewRevisionErrors];
+
+export type researchOutputsReviewRevisionResponses = {
+    /**
+     * Successful Response
+     */
+    200: RevisionView;
+};
+
+export type researchOutputsReviewRevisionResponse = researchOutputsReviewRevisionResponses[keyof researchOutputsReviewRevisionResponses];
