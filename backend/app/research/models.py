@@ -1,7 +1,14 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import BigInteger, DateTime, ForeignKeyConstraint, UniqueConstraint
+from pydantic import JsonValue
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    DateTime,
+    ForeignKeyConstraint,
+    UniqueConstraint,
+)
 from sqlmodel import Field, SQLModel
 
 from app.models import get_datetime_utc
@@ -69,3 +76,66 @@ class ResearchMessage(SQLModel, table=True):
     conversation_id: UUID
     request_id: UUID
     content: str
+    author: str = Field(default="researcher", max_length=12)
+
+
+class ResearchObjective(SQLModel, table=True):
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["project_id", "conversation_id"],
+            ["researchconversation.project_id", "researchconversation.id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["project_id", "previous_id"],
+            ["researchobjective.project_id", "researchobjective.id"],
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("project_id", "id"),
+        UniqueConstraint("project_id", "request_id"),
+        UniqueConstraint("project_id", "previous_id"),
+    )
+
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    project_id: UUID
+    conversation_id: UUID
+    request_id: UUID
+    previous_id: UUID | None = None
+    kind: str = Field(max_length=40)
+    content: str
+    options: dict[str, JsonValue] = Field(sa_type=JSON)
+    follow_up: str | None = None
+    status: str = Field(max_length=32)
+    results: dict[str, JsonValue] = Field(default_factory=dict, sa_type=JSON)
+    events: list[dict[str, JsonValue]] = Field(default_factory=list, sa_type=JSON)
+    failure: str | None = Field(default=None, max_length=40)
+    retry_after: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
+    created_at: datetime = Field(
+        default_factory=get_datetime_utc, sa_type=DateTime(timezone=True)
+    )
+    deadline: datetime = Field(sa_type=DateTime(timezone=True))
+
+
+class ResearchModelAttempt(SQLModel, table=True):
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["project_id", "objective_id"],
+            ["researchobjective.project_id", "researchobjective.id"],
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("objective_id", "step"),
+    )
+
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    project_id: UUID
+    objective_id: UUID
+    researcher_id: UUID = Field(
+        foreign_key="researchaccount.user_id", ondelete="CASCADE", index=True
+    )
+    step: str = Field(max_length=40)
+    created_at: datetime = Field(
+        default_factory=get_datetime_utc, sa_type=DateTime(timezone=True)
+    )
+    deadline: datetime = Field(sa_type=DateTime(timezone=True))
+    finished_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
+    tokens: int

@@ -82,6 +82,8 @@ export type HTTPValidationError = {
     detail?: Array<ValidationError>;
 };
 
+export type JsonValue = unknown;
+
 /**
  * Login
  */
@@ -132,6 +134,111 @@ export type MessageView = {
      * Content
      */
     content: string;
+    /**
+     * Author
+     */
+    author: string;
+};
+
+/**
+ * ObjectiveEvent
+ */
+export type ObjectiveEvent = {
+    /**
+     * Sequence
+     */
+    sequence: number;
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Step
+     */
+    step: string | null;
+    /**
+     * Detail
+     */
+    detail: string | null;
+};
+
+/**
+ * ObjectiveInput
+ */
+export type ObjectiveInput = {
+    /**
+     * Request Id
+     */
+    request_id: string;
+    /**
+     * Content
+     */
+    content: string;
+    /**
+     * Kind
+     */
+    kind?: string;
+    /**
+     * Options
+     */
+    options?: {
+        [key: string]: JsonValue;
+    };
+};
+
+/**
+ * ObjectiveView
+ */
+export type ObjectiveView = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Previous Id
+     */
+    previous_id: string | null;
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Can Retry
+     */
+    can_retry: boolean;
+    /**
+     * Provider May Have Received Request
+     */
+    provider_may_have_received_request: boolean;
+    /**
+     * Next Step
+     */
+    next_step: string | null;
+    /**
+     * Events
+     */
+    events: Array<ObjectiveEvent>;
+    /**
+     * Failure
+     */
+    failure: string | null;
+    /**
+     * Retry After
+     */
+    retry_after: string | null;
+    usage: Usage;
+};
+
+/**
+ * ObjectiveWorkspaceView
+ */
+export type ObjectiveWorkspaceView = {
+    latest: ObjectiveView | null;
+    usage: Usage;
 };
 
 /**
@@ -168,6 +275,30 @@ export type ProjectView = {
      * Conversation Id
      */
     conversation_id: string;
+};
+
+/**
+ * RepeatObjectiveInput
+ */
+export type RepeatObjectiveInput = {
+    /**
+     * Request Id
+     */
+    request_id: string;
+};
+
+/**
+ * ResumeObjectiveInput
+ */
+export type ResumeObjectiveInput = {
+    /**
+     * Request Id
+     */
+    request_id: string;
+    /**
+     * Content
+     */
+    content: string;
 };
 
 /**
@@ -208,6 +339,24 @@ export type UpdatePassword = {
      * New Password
      */
     new_password: string;
+};
+
+/**
+ * Usage
+ */
+export type Usage = {
+    /**
+     * Remaining Attempts
+     */
+    remaining_attempts: number;
+    /**
+     * Remaining Tokens
+     */
+    remaining_tokens: number;
+    /**
+     * Reset At
+     */
+    reset_at: string;
 };
 
 /**
@@ -737,3 +886,264 @@ export type researchProjectsAppendMessageResponses = {
 };
 
 export type researchProjectsAppendMessageResponse = researchProjectsAppendMessageResponses[keyof researchProjectsAppendMessageResponses];
+
+export type researchObjectivesReadObjectiveWorkspaceData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Researcher-Id
+         */
+        'x-researcher-id'?: string | null;
+    };
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+        /**
+         * Conversation Id
+         */
+        conversation_id: string;
+    };
+    query?: never;
+    url: '/api/v1/research/projects/{project_id}/conversations/{conversation_id}/objectives';
+};
+
+export type researchObjectivesReadObjectiveWorkspaceErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type researchObjectivesReadObjectiveWorkspaceError = researchObjectivesReadObjectiveWorkspaceErrors[keyof researchObjectivesReadObjectiveWorkspaceErrors];
+
+export type researchObjectivesReadObjectiveWorkspaceResponses = {
+    /**
+     * Successful Response
+     */
+    200: ObjectiveWorkspaceView;
+};
+
+export type researchObjectivesReadObjectiveWorkspaceResponse = researchObjectivesReadObjectiveWorkspaceResponses[keyof researchObjectivesReadObjectiveWorkspaceResponses];
+
+export type researchObjectivesStartObjectiveData = {
+    body: ObjectiveInput;
+    headers?: {
+        /**
+         * X-Researcher-Id
+         */
+        'x-researcher-id'?: string | null;
+    };
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+        /**
+         * Conversation Id
+         */
+        conversation_id: string;
+    };
+    query?: never;
+    url: '/api/v1/research/projects/{project_id}/conversations/{conversation_id}/objectives';
+};
+
+export type researchObjectivesStartObjectiveErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type researchObjectivesStartObjectiveError = researchObjectivesStartObjectiveErrors[keyof researchObjectivesStartObjectiveErrors];
+
+export type researchObjectivesStartObjectiveResponses = {
+    /**
+     * Successful Response
+     */
+    202: ObjectiveView;
+};
+
+export type researchObjectivesStartObjectiveResponse = researchObjectivesStartObjectiveResponses[keyof researchObjectivesStartObjectiveResponses];
+
+export type researchObjectivesReadObjectiveData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Researcher-Id
+         */
+        'x-researcher-id'?: string | null;
+    };
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+        /**
+         * Conversation Id
+         */
+        conversation_id: string;
+        /**
+         * Objective Id
+         */
+        objective_id: string;
+    };
+    query?: {
+        /**
+         * After
+         */
+        after?: number;
+    };
+    url: '/api/v1/research/projects/{project_id}/conversations/{conversation_id}/objectives/{objective_id}';
+};
+
+export type researchObjectivesReadObjectiveErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type researchObjectivesReadObjectiveError = researchObjectivesReadObjectiveErrors[keyof researchObjectivesReadObjectiveErrors];
+
+export type researchObjectivesReadObjectiveResponses = {
+    /**
+     * Successful Response
+     */
+    200: ObjectiveView;
+};
+
+export type researchObjectivesReadObjectiveResponse = researchObjectivesReadObjectiveResponses[keyof researchObjectivesReadObjectiveResponses];
+
+export type researchObjectivesStopObjectiveData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Researcher-Id
+         */
+        'x-researcher-id'?: string | null;
+    };
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+        /**
+         * Conversation Id
+         */
+        conversation_id: string;
+        /**
+         * Objective Id
+         */
+        objective_id: string;
+    };
+    query?: never;
+    url: '/api/v1/research/projects/{project_id}/conversations/{conversation_id}/objectives/{objective_id}/stop';
+};
+
+export type researchObjectivesStopObjectiveErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type researchObjectivesStopObjectiveError = researchObjectivesStopObjectiveErrors[keyof researchObjectivesStopObjectiveErrors];
+
+export type researchObjectivesStopObjectiveResponses = {
+    /**
+     * Successful Response
+     */
+    200: ObjectiveView;
+};
+
+export type researchObjectivesStopObjectiveResponse = researchObjectivesStopObjectiveResponses[keyof researchObjectivesStopObjectiveResponses];
+
+export type researchObjectivesRetryObjectiveData = {
+    body: RepeatObjectiveInput;
+    headers?: {
+        /**
+         * X-Researcher-Id
+         */
+        'x-researcher-id'?: string | null;
+    };
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+        /**
+         * Conversation Id
+         */
+        conversation_id: string;
+        /**
+         * Objective Id
+         */
+        objective_id: string;
+    };
+    query?: never;
+    url: '/api/v1/research/projects/{project_id}/conversations/{conversation_id}/objectives/{objective_id}/retry';
+};
+
+export type researchObjectivesRetryObjectiveErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type researchObjectivesRetryObjectiveError = researchObjectivesRetryObjectiveErrors[keyof researchObjectivesRetryObjectiveErrors];
+
+export type researchObjectivesRetryObjectiveResponses = {
+    /**
+     * Successful Response
+     */
+    202: ObjectiveView;
+};
+
+export type researchObjectivesRetryObjectiveResponse = researchObjectivesRetryObjectiveResponses[keyof researchObjectivesRetryObjectiveResponses];
+
+export type researchObjectivesResumeObjectiveData = {
+    body: ResumeObjectiveInput;
+    headers?: {
+        /**
+         * X-Researcher-Id
+         */
+        'x-researcher-id'?: string | null;
+    };
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+        /**
+         * Conversation Id
+         */
+        conversation_id: string;
+        /**
+         * Objective Id
+         */
+        objective_id: string;
+    };
+    query?: never;
+    url: '/api/v1/research/projects/{project_id}/conversations/{conversation_id}/objectives/{objective_id}/resume';
+};
+
+export type researchObjectivesResumeObjectiveErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type researchObjectivesResumeObjectiveError = researchObjectivesResumeObjectiveErrors[keyof researchObjectivesResumeObjectiveErrors];
+
+export type researchObjectivesResumeObjectiveResponses = {
+    /**
+     * Successful Response
+     */
+    202: ObjectiveView;
+};
+
+export type researchObjectivesResumeObjectiveResponse = researchObjectivesResumeObjectiveResponses[keyof researchObjectivesResumeObjectiveResponses];

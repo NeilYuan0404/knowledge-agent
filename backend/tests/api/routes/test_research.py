@@ -1,16 +1,21 @@
 import os
 import subprocess
 import sys
-from collections.abc import Callable
+import time
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlmodel import Session, col, delete
 
 from app.core.config import settings
+from app.core.db import engine
 from app.main import app
+from app.models import User
 from app.research import operator
+from tests.fake_provider import FakeProviderState, Script
 
 BASE = f"{settings.API_V1_STR}/research"
 ORIGIN = {"Origin": settings.FRONTEND_HOST}
@@ -23,14 +28,20 @@ Provision = Callable[[str, str], str]
 @pytest.fixture
 def provision(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> Provision:
+) -> Iterator[Provision]:
+    researchers: set[str] = set()
+
     def run(action: str, email: str) -> str:
+        researchers.add(email)
         with monkeypatch.context() as cli:
             cli.setattr(sys, "argv", ["app.research.operator", action, email])
             operator.main()
         return capsys.readouterr().out.strip()
 
-    return run
+    yield run
+    with Session(engine) as session:
+        session.exec(delete(User).where(col(User.email).in_(researchers)))
+        session.commit()
 
 
 def enroll(browser: TestClient, email: str, provision: Provision) -> None:
@@ -236,6 +247,7 @@ def test_hosted_mode_starts_with_only_the_research_workspace(tmp_path: Path) -> 
             """
 import pytest
 from fastapi.testclient import TestClient
+from sqlmodel import Session, col, delete
 from app.main import app
 from app.research import operator
 
@@ -253,3 +265,410 @@ with TestClient(app, base_url="https://research.example.com") as client:
         cwd=tmp_path,
         check=True,
     )
+
+
+def wait_for_objective(browser: TestClient, path: str, status: str) -> dict:
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        result = browser.get(path)
+        assert result.status_code == 200
+        if result.json()["status"] == status:
+            return result.json()
+        time.sleep(0.03)
+    pytest.fail(f"Objective never reached {status}: {result.json()}")
+
+
+def test_objective_saves_input_before_dispatch_and_reopens_progress(
+    provision: Provision, fake_provider: FakeProviderState
+) -> None:
+    reply = "Compare the synthetic study assumptions before drafting a protocol."
+    fake_provider.scripts.append(
+        Script(match="synthetic discussion objective", chunks=[reply])
+    )
+    email = f"synthetic-{uuid4().hex}@example.com"
+    with (
+        TestClient(app, base_url=settings.FRONTEND_HOST) as browser,
+        TestClient(app, base_url=settings.FRONTEND_HOST) as fresh,
+    ):
+        enroll(browser, email, provision)
+        project = create_project(browser, "Synthetic objective study")
+        path = conversation_path(project)
+        workspace = browser.get(f"{path}/objectives")
+        assert workspace.status_code == 200
+        assert workspace.json()["latest"] is None
+        assert workspace.json()["usage"]["remaining_attempts"] == 15
+        body = {
+            "request_id": str(uuid4()),
+            "content": "Discuss the synthetic discussion objective",
+        }
+        assert (
+            browser.post(
+                f"{path}/objectives",
+                json={**body, "kind": "nonexistent"},
+                headers=ORIGIN,
+            ).status_code
+            == 422
+        )
+        assert (
+            browser.post(
+                f"{path}/objectives",
+                json={**body, "options": {"model": "unapproved"}},
+                headers=ORIGIN,
+            ).status_code
+            == 422
+        )
+        started = browser.post(f"{path}/objectives", json=body, headers=ORIGIN)
+        assert started.status_code == 202
+        assert started.json()["status"] == "queued"
+        assert browser.get(path).json()["messages"][-1]["content"] == body["content"]
+        objective_id = started.json()["id"]
+
+        sign_in(fresh, email)
+        finished = wait_for_objective(
+            fresh, f"{path}/objectives/{objective_id}", "completed"
+        )
+        assert fresh.get(f"{path}/objectives").json()["latest"] == finished
+        assert [event["kind"] for event in finished["events"]] == [
+            "queued",
+            "running",
+            "step_completed",
+            "dispatching",
+            "step_completed",
+            "completed",
+        ]
+        assert finished["events"][-2]["detail"] == reply
+        replay = fresh.get(f"{path}/objectives/{objective_id}", params={"after": 3})
+        assert replay.json()["events"] == finished["events"][3:]
+        assert finished["usage"]["remaining_attempts"] == 14
+        assert finished["usage"]["remaining_tokens"] == 59985
+        assert (
+            fake_provider.requests[0]["headers"]["authorization"] == "Bearer fake-key"
+        )
+        payload = fake_provider.requests[0]["body"]
+        assert payload["model"] == "fake-model"
+        assert payload["max_completion_tokens"] == 1600
+        assert payload["messages"][-1]["content"] == body["content"]
+
+        # A transport retry for the same start key returns the original objective.
+        repeated = browser.post(f"{path}/objectives", json=body, headers=ORIGIN)
+        assert repeated.json()["id"] == objective_id
+        assert (
+            browser.post(
+                f"{path}/objectives",
+                json={**body, "content": "Changed content"},
+                headers=ORIGIN,
+            ).status_code
+            == 409
+        )
+        assert len(fake_provider.requests) == 1
+
+
+def test_stop_preserves_the_checkpoint_and_suppresses_in_flight_reply(
+    provision: Provision, fake_provider: FakeProviderState
+) -> None:
+    fake_provider.scripts.append(
+        Script(
+            match="synthetic stop", chunks=["unfinished ", "answer"], delay_seconds=1
+        )
+    )
+    with (
+        TestClient(app, base_url=settings.FRONTEND_HOST) as browser,
+        TestClient(app, base_url=settings.FRONTEND_HOST) as other,
+        TestClient(app, base_url=settings.FRONTEND_HOST) as fresh,
+    ):
+        email = f"synthetic-{uuid4().hex}@example.com"
+        enroll(browser, email, provision)
+        enroll(other, f"synthetic-{uuid4().hex}@example.com", provision)
+        sign_in(fresh, email)
+        project = create_project(browser, "Synthetic stop study")
+        another_project = create_project(browser, "Second synthetic stop study")
+        path = conversation_path(project)
+        started = browser.post(
+            f"{path}/objectives",
+            json={"request_id": str(uuid4()), "content": "synthetic stop"},
+            headers=ORIGIN,
+        ).json()
+        run_path = f"{path}/objectives/{started['id']}"
+        deadline = time.monotonic() + 5
+        while not fake_provider.requests and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert len(fake_provider.requests) == 1
+
+        second = {"request_id": str(uuid4()), "content": "Another synthetic objective"}
+        assert (
+            browser.post(f"{path}/objectives", json=second, headers=ORIGIN).status_code
+            == 409
+        )
+        assert other.get(run_path).status_code == 404
+        assert other.post(f"{run_path}/stop", headers=ORIGIN).status_code == 404
+        wrong_run_path = (
+            f"{conversation_path(another_project)}/objectives/{started['id']}"
+        )
+        assert browser.get(wrong_run_path).status_code == 404
+        assert browser.post(f"{wrong_run_path}/stop", headers=ORIGIN).status_code == 404
+        stop = fresh.post(f"{run_path}/stop", headers=ORIGIN)
+        assert stop.status_code == 200
+        assert stop.json()["status"] == "stopped"
+        assert stop.json()["provider_may_have_received_request"] is True
+        assert [event["kind"] for event in stop.json()["events"]][-3:] == [
+            "step_completed",
+            "dispatching",
+            "stopped",
+        ]
+        assert browser.post(f"{run_path}/stop", headers=ORIGIN).json() == stop.json()
+
+        time.sleep(1.1)
+        assert browser.get(run_path).json()["status"] == "stopped"
+        assert [msg["content"] for msg in browser.get(path).json()["messages"]] == [
+            "Question for Synthetic stop study",
+            "synthetic stop",
+        ]
+
+
+def test_retry_uses_saved_steps_and_rejects_stale_requests(
+    provision: Provision, fake_provider: FakeProviderState
+) -> None:
+    fake_provider.scripts.append(
+        Script(
+            match="synthetic retry",
+            fail_status=503,
+            fail_times=1,
+            chunks=["Recovered answer"],
+        )
+    )
+    with TestClient(app, base_url=settings.FRONTEND_HOST) as browser:
+        enroll(browser, f"synthetic-{uuid4().hex}@example.com", provision)
+        project = create_project(browser, "Synthetic retry study")
+        path = conversation_path(project)
+        started = browser.post(
+            f"{path}/objectives",
+            json={"request_id": str(uuid4()), "content": "synthetic retry"},
+            headers=ORIGIN,
+        ).json()
+        run_path = f"{path}/objectives/{started['id']}"
+        failed = wait_for_objective(browser, run_path, "failed")
+        assert failed["failure"] == "provider_failure"
+        assert failed["usage"]["remaining_tokens"] == 56000
+        assert failed["can_retry"] is True
+        note = {"request_id": str(uuid4()), "content": "Independent researcher edit"}
+        assert (
+            browser.post(f"{path}/messages", json=note, headers=ORIGIN).status_code
+            == 201
+        )
+
+        body = {"request_id": str(uuid4())}
+        retry = browser.post(f"{run_path}/retry", json=body, headers=ORIGIN)
+        assert retry.status_code == 202
+        assert retry.json()["previous_id"] == started["id"]
+        retried_path = f"{path}/objectives/{retry.json()['id']}"
+        finished = wait_for_objective(browser, retried_path, "completed")
+        assert [
+            event["step"]
+            for event in finished["events"]
+            if event["kind"] == "step_completed"
+        ] == [
+            "prepare",
+            "respond",
+        ]
+        assert (
+            browser.post(f"{run_path}/retry", json=body, headers=ORIGIN).json()["id"]
+            == finished["id"]
+        )
+        stale = {"request_id": str(uuid4())}
+        assert (
+            browser.post(f"{run_path}/retry", json=stale, headers=ORIGIN).status_code
+            == 409
+        )
+        assert len(fake_provider.requests) == 2
+        assert [msg["content"] for msg in browser.get(path).json()["messages"]] == [
+            "Question for Synthetic retry study",
+            "synthetic retry",
+            note["content"],
+            "Recovered answer",
+        ]
+
+
+@pytest.mark.parametrize(
+    ("marker", "reason"),
+    [
+        ("MISSING_INFORMATION", "missing_information"),
+        ("CONSEQUENTIAL_CHOICE", "consequential_choice"),
+        ("SCOPE_EXPANSION", "scope_expansion"),
+    ],
+)
+def test_objective_waits_for_explicit_researcher_input(
+    provision: Provision, fake_provider: FakeProviderState, marker: str, reason: str
+) -> None:
+    fake_provider.scripts.extend(
+        [
+            Script(
+                match="synthetic paused objective",
+                chunks=[f"{marker}\nWhich analysis window should I consider?"],
+            ),
+            Script(
+                match="Use the 30-day window",
+                chunks=["Here is a discussion of the 30-day window."],
+            ),
+        ]
+    )
+    with TestClient(app, base_url=settings.FRONTEND_HOST) as browser:
+        enroll(browser, f"synthetic-{uuid4().hex}@example.com", provision)
+        project = create_project(browser, "Synthetic paused study")
+        path = conversation_path(project)
+        objective = {
+            "request_id": str(uuid4()),
+            "content": "synthetic paused objective",
+        }
+        started = browser.post(
+            f"{path}/objectives", json=objective, headers=ORIGIN
+        ).json()
+        run_path = f"{path}/objectives/{started['id']}"
+        paused = wait_for_objective(browser, run_path, "waiting_for_input")
+        assert paused["failure"] == reason
+        assert (
+            paused["events"][-1]["detail"] == "Which analysis window should I consider?"
+        )
+        note = {"request_id": str(uuid4()), "content": "I recorded a separate note."}
+        assert (
+            browser.post(f"{path}/messages", json=note, headers=ORIGIN).status_code
+            == 201
+        )
+        assert browser.get(run_path).json()["status"] == "waiting_for_input"
+        assert len(fake_provider.requests) == 1
+
+        response = {"request_id": str(uuid4()), "content": "Use the 30-day window"}
+        continuation = browser.post(f"{run_path}/resume", json=response, headers=ORIGIN)
+        assert continuation.status_code == 202
+        continue_path = f"{path}/objectives/{continuation.json()['id']}"
+        finished = wait_for_objective(browser, continue_path, "completed")
+        assert finished["previous_id"] == started["id"]
+        assert (
+            "Use the 30-day window"
+            in fake_provider.requests[1]["body"]["messages"][-1]["content"]
+        )
+        assert (
+            browser.post(f"{run_path}/resume", json=response, headers=ORIGIN).json()[
+                "id"
+            ]
+            == finished["id"]
+        )
+        assert len(fake_provider.requests) == 2
+
+
+def test_quota_exhaustion_blocks_dispatch_and_preserves_project_editing(
+    provision: Provision, fake_provider: FakeProviderState
+) -> None:
+    with TestClient(app, base_url=settings.FRONTEND_HOST) as browser:
+        enroll(browser, f"synthetic-{uuid4().hex}@example.com", provision)
+        project = create_project(browser, "Synthetic quota study")
+        path = conversation_path(project)
+        for index in range(15):
+            body = {
+                "request_id": str(uuid4()),
+                "content": f"Synthetic quota objective {index}",
+            }
+            response = browser.post(f"{path}/objectives", json=body, headers=ORIGIN)
+            assert response.status_code == 202
+            wait_for_objective(
+                browser, f"{path}/objectives/{response.json()['id']}", "completed"
+            )
+        response = browser.post(
+            f"{path}/objectives",
+            json={"request_id": str(uuid4()), "content": "Over-quota request"},
+            headers=ORIGIN,
+        )
+        run_path = f"{path}/objectives/{response.json()['id']}"
+        failed = wait_for_objective(browser, run_path, "failed")
+        assert failed["failure"] == "quota_exhausted"
+        assert failed["retry_after"] == failed["usage"]["reset_at"]
+        assert failed["usage"]["remaining_attempts"] == 0
+        assert failed["can_retry"] is False
+        assert len(fake_provider.requests) == 15
+        assert (
+            browser.post(
+                f"{run_path}/retry", json={"request_id": str(uuid4())}, headers=ORIGIN
+            ).status_code
+            == 409
+        )
+        note = {
+            "request_id": str(uuid4()),
+            "content": "Progress saved during quota exhaustion",
+        }
+        assert (
+            browser.post(f"{path}/messages", json=note, headers=ORIGIN).status_code
+            == 201
+        )
+        assert browser.get(path).json()["messages"][-1]["content"] == note["content"]
+
+
+def test_rate_limit_has_retry_time_and_unapproved_provider_does_not_dispatch(
+    provision: Provision,
+    fake_provider: FakeProviderState,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake_provider.scripts.append(Script(match="synthetic rate limit", fail_status=429))
+    with TestClient(app, base_url=settings.FRONTEND_HOST) as browser:
+        enroll(browser, f"synthetic-{uuid4().hex}@example.com", provision)
+        project = create_project(browser, "Synthetic provider study")
+        path = conversation_path(project)
+        body = {
+            "request_id": str(uuid4()),
+            "content": "synthetic rate limit",
+        }
+        objectives = f"{path}/objectives"
+        response = browser.post(objectives, json=body, headers=ORIGIN)
+        run_path = f"{objectives}/{response.json()['id']}"
+        failed = wait_for_objective(browser, run_path, "failed")
+        assert failed["failure"] == "rate_limited"
+        assert failed["retry_after"]
+        assert failed["can_retry"] is False
+        assert (
+            browser.post(
+                f"{run_path}/retry", json={"request_id": str(uuid4())}, headers=ORIGIN
+            ).status_code
+            == 409
+        )
+
+        monkeypatch.setattr(settings, "LLM_CHAT_MODEL", "unapproved-model")
+        body = {
+            "request_id": str(uuid4()),
+            "content": "Attempt unapproved configuration",
+        }
+        response = browser.post(objectives, json=body, headers=ORIGIN)
+        failed = wait_for_objective(
+            browser, f"{objectives}/{response.json()['id']}", "failed"
+        )
+        assert failed["failure"] == "provider_unavailable"
+        assert failed["usage"]["remaining_attempts"] == 14
+        assert len(fake_provider.requests) == 1
+
+
+def test_partial_provider_stream_does_not_save_a_reply(
+    provision: Provision, fake_provider: FakeProviderState
+) -> None:
+    fake_provider.scripts.append(
+        Script(
+            match="synthetic interrupted stream",
+            raw_data=['{"choices":[{"delta":{"content":"Unfinished provider text"}}]}'],
+        )
+    )
+    with TestClient(app, base_url=settings.FRONTEND_HOST) as browser:
+        enroll(browser, f"synthetic-{uuid4().hex}@example.com", provision)
+        project = create_project(browser, "Synthetic interrupted study")
+        path = conversation_path(project)
+        objective = {
+            "request_id": str(uuid4()),
+            "content": "synthetic interrupted stream",
+        }
+        response = browser.post(f"{path}/objectives", json=objective, headers=ORIGIN)
+        assert response.status_code == 202
+        failed = wait_for_objective(
+            browser, f"{path}/objectives/{response.json()['id']}", "failed"
+        )
+        assert failed["failure"] == "provider_failure"
+        assert failed["can_retry"] is True
+        assert failed["provider_may_have_received_request"] is True
+        assert all(
+            msg["author"] == "researcher"
+            for msg in browser.get(path).json()["messages"]
+        )

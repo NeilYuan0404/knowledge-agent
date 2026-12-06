@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { LoadingButton } from "@/components/ui/loading-button"
 import { randomId } from "@/lib/randomId"
 import { researchApi, researchStatus } from "@/lib/researchApi"
+import { ObjectivePanel } from "./ObjectivePanel"
 import { researchTextArea } from "./ProjectEditor"
 
 export function ConversationPanel({
@@ -70,12 +71,23 @@ export function ConversationPanel({
             key={message.id}
             className="rounded-xl border bg-background px-5 py-4"
           >
+            {message.author === "assistant" && (
+              <p className="mb-1 text-xs font-medium text-muted-foreground">
+                研究助手
+              </p>
+            )}
             <p className="wrap-anywhere whitespace-pre-wrap text-sm leading-relaxed">
               {message.content}
             </p>
           </li>
         ))}
       </ol>
+      <ObjectivePanel
+        researcher={researcher}
+        projectId={project.id}
+        conversationId={conversation}
+        onSessionExpired={onSessionExpired}
+      />
       <form
         className="grid gap-3 border-t pt-5"
         onSubmit={async (event) => {
