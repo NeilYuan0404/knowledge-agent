@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { expect, type Page, test } from "@playwright/test"
 import { receivedRequests, scriptReply } from "./fakeProvider"
+import { verifyMaterialWorkflow } from "./researchMaterials"
 
 const password = "Synthetic study password 28!"
 
@@ -53,6 +54,7 @@ test("two invited Researchers switch private Projects and reopen a saved Convers
   baseURL,
   request,
 }) => {
+  test.setTimeout(60_000)
   const a = invite("A")
   const b = invite("B")
   const first = await browser.newContext({ baseURL, storageState: undefined })
@@ -148,6 +150,7 @@ test("two invited Researchers switch private Projects and reopen a saved Convers
     await expect(
       otherReopened.getByRole("heading", { name: "合成研究丙" }),
     ).toBeVisible()
+    await verifyMaterialWorkflow(reopened, request)
     await expect(
       otherReopened.getByText("已复核第一份模拟结果。"),
     ).toBeVisible()

@@ -134,7 +134,9 @@ def save_objective(
     if plan is None:
         raise HTTPException(422, "Unsupported objective")
     try:
-        options = plan.options.model_validate(body.options).model_dump(mode="json")
+        options = plan.options.model_validate(body.options).model_dump(
+            mode="json", exclude_defaults=True
+        )
     except ValidationError:
         raise HTTPException(422, "Invalid objective options") from None
 

@@ -18,7 +18,12 @@ from app.model_provider import (
     research_provider_is_configured,
 )
 from app.models import User, get_datetime_utc
-from app.research.models import ResearchModelAttempt, ResearchObjective, ResearchProject
+from app.research.models import (
+    ResearchModelAttempt,
+    ResearchModelMaterialExcerpt,
+    ResearchObjective,
+    ResearchProject,
+)
 from app.research.objective_steps import (
     OBJECTIVES,
     ModelInput,
@@ -240,6 +245,24 @@ def prepare_step(project_id: UUID, run_id: UUID) -> Dispatch | Literal[True] | N
                     session.commit()
                     return None
                 attempt = reserve(session, project, run, step.name)
+                if attempt is not None and prepared.material_excerpts:
+                    attempt.material_recipient = prepared.material_recipient
+                    session.flush()
+                    session.add_all(
+                        [
+                            ResearchModelMaterialExcerpt(
+                                attempt_id=attempt.id,
+                                position=position,
+                                origin_project_id=excerpt.origin_project_id,
+                                material_id=excerpt.material_id,
+                                locator=excerpt.locator,
+                                grant_id=excerpt.grant_id,
+                            )
+                            for position, excerpt in enumerate(
+                                prepared.material_excerpts
+                            )
+                        ]
+                    )
             except PauseObjective as decision:
                 pause(run, decision)
                 session.commit()
@@ -357,7 +380,9 @@ async def execute(project_id: UUID, run_id: UUID) -> None:
                         )
                     else:
                         completion = await complete_research_step(
-                            dispatch.prepared.system_prompt, dispatch.prepared.text
+                            dispatch.prepared.system_prompt,
+                            dispatch.prepared.text,
+                            expected_recipient=dispatch.prepared.material_recipient,
                         )
                         tokens = completion.tokens
                         result = dispatch.step.interpret(completion.text)
