@@ -33,4 +33,5 @@ extend-ignore-re = [
 ]
 
 [tool.typos.default.extend-identifiers]
+FLATE_MAX_BUFFER_SIZE = "FLATE_MAX_BUFFER_SIZE"
 alls = "alls"

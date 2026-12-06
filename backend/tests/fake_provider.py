@@ -28,7 +28,7 @@ import argparse
 import asyncio
 import json
 import threading
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from typing import Any
 
 import uvicorn
@@ -36,6 +36,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
+from tests.fake_literature import literature_router
 from tests.utils.server import BackgroundServer
 
 
@@ -58,6 +59,7 @@ class FakeProviderState:
     def __init__(self) -> None:
         self.scripts: list[Script] = []
         self.requests: list[dict[str, Any]] = []
+        self.on_request: Callable[[], None] | None = None
         # How many times each script (by id()) has failed a request.
         self.failures: dict[int, int] = {}
         self.lock = threading.Lock()
@@ -66,6 +68,7 @@ class FakeProviderState:
         with self.lock:
             self.scripts.clear()
             self.requests.clear()
+            self.on_request = None
             self.failures.clear()
 
     def script_for(self, last_content: str) -> Script | None:
@@ -106,10 +109,13 @@ def create_app(state: FakeProviderState | None = None) -> FastAPI:
     state = state or FakeProviderState()
     app = FastAPI()
     app.state.fake = state
+    app.include_router(literature_router())
 
     @app.post("/v1/chat/completions")
     async def chat_completions(request: Request) -> Any:
         body = await request.json()
+        if state.on_request is not None:
+            await asyncio.to_thread(state.on_request)
         with state.lock:
             state.requests.append(
                 {

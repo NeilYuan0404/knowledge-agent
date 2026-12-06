@@ -1,4 +1,5 @@
 import warnings
+from pathlib import Path
 from typing import Literal, Self
 from urllib.parse import urlsplit
 
@@ -32,6 +33,13 @@ class Settings(BaseSettings):
     DATABASE_URL: PostgresDsn
     RESEARCH_OPERATOR_DATABASE_URL: PostgresDsn | None = None
 
+    RESEARCH_MATERIAL_LOCAL_DIR: Path | None = None
+    RESEARCH_MATERIAL_S3_ENDPOINT: HttpUrl | None = None
+    RESEARCH_MATERIAL_S3_BUCKET: str | None = None
+    RESEARCH_MATERIAL_S3_REGION: str | None = None
+    RESEARCH_MATERIAL_S3_ACCESS_KEY: str | None = None
+    RESEARCH_MATERIAL_S3_SECRET_KEY: str | None = None
+
     @field_validator("DATABASE_URL", "RESEARCH_OPERATOR_DATABASE_URL", mode="before")
     @classmethod
     def _use_psycopg_driver(cls, value: str | PostgresDsn | None) -> str | None:
@@ -49,6 +57,11 @@ class Settings(BaseSettings):
     LLM_CHAT_MODEL: str | None = None
     # Per connect/read, not a deadline for the whole streamed reply.
     LLM_TIMEOUT_SECONDS: float = 60
+
+    # Approved public literature provider. Override for local HTTP fixtures.
+    EUROPE_PMC_BASE_URL: HttpUrl = HttpUrl(
+        "https://www.ebi.ac.uk/europepmc/webservices/rest"
+    )
 
     EMAIL_TEST_USER: EmailStr = "test@example.com"
     FIRST_SUPERUSER: EmailStr

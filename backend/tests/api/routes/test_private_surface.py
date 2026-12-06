@@ -12,6 +12,10 @@ from tests.utils.user import create_random_user
 def test_private_api_surface(client: TestClient) -> None:
     paths = client.get(f"{settings.API_V1_STR}/openapi.json").json()["paths"]
     prefix = settings.API_V1_STR
+    project = f"{prefix}/research/projects/{{project_id}}"
+    conversation = f"{project}/conversations/{{conversation_id}}"
+    objectives = f"{conversation}/objectives"
+    output = f"{project}/outputs/{{output_id}}"
     assert set(paths) == {
         f"{prefix}/chat/",
         f"{prefix}/login/access-token",
@@ -27,6 +31,28 @@ def test_private_api_surface(client: TestClient) -> None:
         f"{prefix}/research/projects/{{project_id}}",
         f"{prefix}/research/projects/{{project_id}}/conversations/{{conversation_id}}",
         f"{prefix}/research/projects/{{project_id}}/conversations/{{conversation_id}}/messages",
+        objectives,
+        f"{objectives}/{{objective_id}}",
+        f"{objectives}/{{objective_id}}/stop",
+        f"{objectives}/{{objective_id}}/retry",
+        f"{objectives}/{{objective_id}}/resume",
+        f"{objectives}/{{objective_id}}/material-context",
+        f"{project}/materials",
+        f"{project}/materials/{{material_id}}/file",
+        f"{project}/material-grants",
+        f"{project}/material-grants/{{grant_id}}/revoke",
+        f"{project}/material-context",
+        f"{project}/literature/searches",
+        f"{project}/literature/sources/{{source_id}}",
+        f"{project}/memory",
+        f"{project}/memory/proposals",
+        f"{project}/memory/confirmations",
+        f"{project}/outputs",
+        output,
+        f"{output}/edits",
+        f"{output}/applications",
+        f"{output}/restorations",
+        f"{output}/reviews",
     }
     assert set(paths[f"{prefix}/users/me"]) == {"get", "patch"}
 
