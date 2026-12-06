@@ -450,11 +450,8 @@ def test_retry_uses_saved_steps_and_rejects_stale_requests(
         enroll(browser, f"synthetic-{uuid4().hex}@example.com", provision)
         project = create_project(browser, "Synthetic retry study")
         path = conversation_path(project)
-        started = browser.post(
-            f"{path}/objectives",
-            json={"request_id": str(uuid4()), "content": "synthetic retry"},
-            headers=ORIGIN,
-        ).json()
+        start = {"request_id": str(uuid4()), "content": "synthetic retry"}
+        started = browser.post(f"{path}/objectives", json=start, headers=ORIGIN).json()
         run_path = f"{path}/objectives/{started['id']}"
         failed = wait_for_objective(browser, run_path, "failed")
         assert failed["failure"] == "provider_failure"
@@ -480,6 +477,9 @@ def test_retry_uses_saved_steps_and_rejects_stale_requests(
         finished = wait_for_objective(browser, retried_path, "completed")
         assert browser.get(f"{path}/objectives").json()["latest"] == finished
         assert browser.get(run_path).json()["can_retry"] is False
+        replayed_start = browser.post(f"{path}/objectives", json=start, headers=ORIGIN)
+        assert replayed_start.json()["id"] == started["id"]
+        assert replayed_start.json()["can_retry"] is False
         assert [
             event["step"]
             for event in finished["events"]

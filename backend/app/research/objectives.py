@@ -173,7 +173,10 @@ def save_objective(
             or existing.options != options
         ):
             raise HTTPException(409, "Request already used with different content")
-        return view(session, researcher, existing), False
+        latest = latest_attempt(session, project_id)
+        result = view(session, researcher, existing, latest=existing is latest)
+        session.commit()
+        return result, False
 
     latest = latest_attempt(session, project_id)
     if latest is not None and latest.status in (*ACTIVE, "waiting_for_input"):
@@ -318,7 +321,7 @@ def save_continuation(
     options = previous.options
     follow_up = previous.follow_up
     resume = isinstance(body, ResumeObjectiveInput)
-    if resume:
+    if isinstance(body, ResumeObjectiveInput):
         if previous.kind != "discussion":
             raise HTTPException(
                 409, "Stop this objective and start it with updated options"
