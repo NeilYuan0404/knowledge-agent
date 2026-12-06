@@ -1,63 +1,41 @@
 # Research OS — Project Context
 
-Status: confirmed product direction, 2026-12-05; application implementation is not
-authorized yet. The authoritative requirements are in
-[the product definition](docs/research-os-product-definition.md).
+Status: three-phase plan, revised 2026-12-06. The authoritative requirements are
+in [the product definition](docs/research-os-product-definition.md); sequencing is
+in [the development plan](docs/research-os-development-plan.md).
 
 ## Purpose
 
-Research OS is a hosted, AI-assisted research workspace for medical researchers.
-Help users resume real projects accurately, find evidence, and produce useful,
-researcher-reviewed outputs. Browser access without installation is the highest
-priority. Each user can own multiple private, isolated projects. The product owner
-is the first validator; Inclisiran is a validation case, not a product constraint.
+Research OS is a hosted research copilot for medical researchers, starting with
+medical students working under a tutor. They turn a vague direction into a
+Research Question by reading many Papers, reshape it against the institution's
+resources (above all, available patients), and then design a solid statistical
+method. The product supports that path with cited evidence and verifiable
+statistics, and records the Project's progress.
 
-## First-release loop
+## Phases
 
-Question or materials -> project summary and unknowns -> recommended next action
--> literature evidence -> protocol/analysis-plan/R draft -> human confirmation
--> saved output and traceable memory -> accurate later resumption -> export.
-
-Use a project conversation workspace with visible state and an adjacent versioned
-output editor. Allow incomplete starting information. Chinese is the default UI
-and discussion language; support English materials and output writing. Code and
-formal repository documents use English.
+1. **Paper Library and cited answers.** Collect Papers (PDF upload, then
+   open-access full text from search), ask questions, and get answers whose every
+   claim cites a verified verbatim quote. Report gaps instead of filling them. A
+   Research Log records the Project's progress.
+2. **Statistical method recommendation.** Confirm a Research Question, get
+   candidate methods with cited precedent, a computed Sample Size Calculation, and
+   a Feasibility Assessment against the institution's Resource Profile, leading to
+   a Statistical Analysis Plan and R script. Pipeline first; agent decided later.
+3. **Long-term provision, undefined.** Code review against the analysis plan,
+   knowledge sharing, or data analysis tools.
 
 ## Essential boundaries
 
-- AI can perform visible, stoppable multi-step work within a user-initiated goal.
-  Conversations and drafts save automatically; decisions, parameters, protocol
-  changes, and task completion need explicit human confirmation.
-- Preserve sources, original records, corrections, superseded decisions, and output
-  versions. Raise conflicts rather than silently changing research assumptions.
-- External literature search is in scope; systematic-review completeness is not.
-  Distinguish abstracts, full text, source claims, and inference.
-- Prioritize PDF, Word, Markdown/text, and R input. No patient-level row data,
-  including de-identified rows. R execution stays in the researcher's environment.
-- Export Word, Markdown, R, BibTeX, and portable project records and files.
-- Private, invite-only accounts; initially invite two researchers. No shared editing
-  or public project links. Isolate users and projects; restrict operational access.
-- Only authorized materials may go to external AI. Upload is not authorization;
-  scoped context can be assembled automatically and inspected by the user.
-- Start with free APIs and infrastructure; suitability is unverified. Platform
-  credentials, visible quotas, explicit retries, and no automatic paid fallback.
-  Preserve records and keep existing work accessible on provider failure.
-- Reliable backup and restore are required. Deletion has a seven-day recovery
-  window; backup retention and purge timing must be specified before pilot use.
+- Hosted, invite-only, two pilot Researchers; private, isolated Projects.
+- Only authorized Papers and Materials go to external AI, embeddings included.
+- No patient-level row data, including de-identified rows.
+- No fabricated references, quotes, results, or sample sizes. Statistics are
+  computed by code ([ADR-0005](docs/adr/0005-statistics-are-computed-not-generated.md)).
+- Decisions need explicit confirmation; generated R is a draft the Researcher runs.
+- Free services first, visible quotas, no automatic paid fallback.
+- Backup with tested restore and seven-day deletion recovery before real Papers.
 
-## Validation and next step
-
-Validate accurate resumption after a gap and lower effort to a checked output with
-real research work. No fixed deadline, numeric efficiency target, or paid budget
-has been established. Real-world usefulness and free-service feasibility are
-unverified. No completed study, analysis, or clinical result is implied.
-
-Defer complex project management, standalone dashboards/reports, collaboration,
-local code execution, unattended jobs, external sync, and advanced retrieval
-infrastructure. Inspect the repository and verify service feasibility, then present
-an architecture and implementation plan for review before application work. See
-[the revised planning gates](docs/research-os-development-plan.md).
-
-This context and the product definition replace the earlier local-first,
-single-user six-module proposal. Historical article-retrieval scope is not part of
-the Research OS MVP.
+Chinese is the default UI and discussion language; code and formal repository
+documents use English.

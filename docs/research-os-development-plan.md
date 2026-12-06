@@ -1,89 +1,88 @@
 # Research OS Development Plan
 
-Status: planning gates revised on 2026-12-05 after product confirmation. This is
-not an approved implementation architecture or authorization to begin migrations.
-[The product definition](research-os-product-definition.md) controls scope.
+Status: revised 2026-12-06 for the three-phase
+[product definition](research-os-product-definition.md), which controls scope.
 
-## Why the previous plan changed
+## Where things stand
 
-The previous proposal assumed a single-user, local-first installation, no active
-literature search, six navigation modules, and mandatory weekly reporting. Product
-discovery selected a hosted website for multiple independent researchers, active
-search, a conversation workspace with editable outputs, and validation through a
-complete research workflow. Its M1-M6 sequence, relational schema, deterministic
-next-action ordering, and database/install choice are not approved requirements.
-The old proposal remains available in version history rather than as a competing
-active specification.
+- **Done:** service feasibility ([hosting](research-os-hosting-feasibility.md),
+  [models and literature](research-os-model-literature-feasibility.md)), a hosted
+  rehearsal ([record](research-os-rehearsal.md)), and private hosted Projects with
+  invite-only accounts (#28, on `master`).
+- **Built but not merged:** `codex/research-os-workflows` implements much of
+  visible AI work (#29), Materials (#30), literature search (#31), Outputs (#32),
+  and Decisions (#33). Review and land it before Phase 1 builds on it, so there is
+  one foundation.
 
-## Gate 1: Repository and service feasibility
+## Phase 1: Paper Library and cited answers
 
-Inspect the current application, applicable instructions, authentication, ownership,
-file handling, migrations, UI, tests, and deployment configuration. Separate working
-features from proposals. Reuse the existing stack where suitable; product approval
-does not select a database, model provider, hosting vendor, or agent framework.
+In order; each slice is independently reviewable.
 
-Verify current primary-source documentation for candidate free model APIs,
-literature search sources, hosting, persistent database and file storage. Check
-quotas, supported tools/structured outputs, context limits, retention and data-use
-terms, accessibility, cold starts, and backup/export capability. Model access does
-not automatically supply literature search or full-text access.
+1. **Spike: PDF extraction fidelity.** Extract 10 of the pilot's real PDFs and
+   check body text, multi-column order, tables, section headings, page numbers,
+   and reference lists. Choose the extraction approach from the result. Real PDFs
+   stay outside the repository; commit only public open-access fixtures.
+2. **Research: embedding model.** Compare free embedding options for Chinese and
+   English biomedical text on quality, quotas, data-use terms, and whether they
+   can run without an external provider. Record the choice and its limits.
+3. **Papers.** Upload a PDF to a Project as a Paper with metadata, extraction
+   status, and visible failures. Builds on Materials (#30) and its external AI
+   authorization.
+4. **Passage index.** Split Papers into Passages by section and page, embed them
+   into pgvector, and rebuild the index from stored text on demand
+   ([ADR-0004](adr/0004-rag-over-collected-papers.md)).
+5. **Cited answers.** Answer from retrieved Passages with server-verified quotes,
+   label inference, and report **No evidence in the Paper Library** for gaps.
+6. **Papers from search.** Add open-access full text found through literature
+   search (#31) as Papers; label metadata-only and abstract-only records.
+7. **Research Log.** Record Project events and Researcher notes, with a timeline
+   view.
+8. **Evaluation.** A harness that runs the question set and reports retrieval
+   hits, Citation support, and gap handling. The pilot's private question set is
+   loaded from outside the repository; CI runs a synthetic set.
+9. **Data lifecycle before real Papers.** Deletion and seven-day recovery (#36)
+   and a verified backup restore including stored Papers (#37).
 
-Deliver a comparison and recommendation with known limitations. No provider has
-been verified or selected. If free options cannot support safe persistent pilot
-use, surface the limitation and concrete paid alternative before any commitment.
+Exit: the pilot question set passes, and the lifecycle checks in slice 9 pass.
 
-## Gate 2: Reviewable architecture and implementation plan
+## Phase 2: Statistical method recommendation
 
-Propose a hosted architecture with server-side provider credentials, invite-only
-accounts, owner-scoped projects, persistent conversations, bounded project context,
-source records, memory proposals and confirmations, output versions, and exports.
-Define authorization of outbound materials separately from upload permissions.
+1. **Research Question.** Confirm a PICO/PECO question and its design facts as a
+   Decision (#33).
+2. **Sample Size Calculation.** Deterministic calculations for the common designs
+   (two means, two proportions, survival, correlation, logistic regression), each
+   tested against reference values and exported as R code
+   ([ADR-0005](adr/0005-statistics-are-computed-not-generated.md)).
+3. **Resource Profile and Feasibility Assessment.**
+4. **Method Recommendation.** Rule-based candidates from design facts, explained
+   by the model with Citations of precedent from the Paper Library.
+5. **Statistical Analysis Plan and R script** as versioned Outputs (#32).
+6. **Agent decision.** Decide, from Phase 2 use, whether multi-step agent work
+   adds value over the pipeline.
 
-Specify visible/stoppable execution of one user-initiated objective, citation
-validation, parse completeness, conflict/correction handling, idempotent retries,
-quota accounting, file boundaries, and persistence independent of provider success.
-Define cancellation semantics without promising that already sent requests can be
-recalled.
+Exit: Phase 2 validation in the product definition.
 
-Design deletion and seven-day recovery, online purge, retained citation markers,
-backup retention and purge, operational access limits and logs, and tested recovery.
-Clarify what deletion can and cannot do to data already sent to external providers.
-Plan Word/Markdown/R/BibTeX and portable project exports with suitable dependencies.
+## Phase 3
 
-Deliver interface sketches, data ownership and state transitions, deployment and
-recovery design, acceptance mapping, implementation slices, risks, and service
-cost/limit assumptions. Obtain review of this concrete plan before application
-implementation. There is no fixed deadline; staffing has not been established.
+Not planned. Revisit after Phase 2 is used on real Projects; the code review
+against a Statistical Analysis Plan is the leading candidate.
 
-## Proposed slices for that review
+## Issue changes
 
-These are sequencing candidates, not a replacement for architecture review:
-
-1. Hosted persistent workspace: invite two users, create isolated projects, save
-   conversations and supported files, inspect parse status and authorize AI use.
-2. Research delivery: literature search with inspectable evidence, visible AI work,
-   protocol/analysis-plan/R drafts, adjacent editing, and recoverable output versions.
-3. Reliable continuity: confirmation proposals, source-linked memory, unknowns,
-   conflicts and corrections, and accurate restoration in a new conversation.
-4. Portability and operations: required exports, quotas and failure recovery,
-   deletion/recovery, backup restore, and deployment readiness.
-5. Real pilot: complete the full workflow with both invited researchers, including
-   a gap before resumption, and record accuracy, correction effort, useful outputs,
-   effort relative to current tools, and limitations.
-
-Privacy, isolation, backup, and failure preservation apply throughout development;
-they cannot be postponed until after real user material is collected. Synthetic
-fixtures may support development but cannot establish pilot success.
+- Revise the umbrella spec #24 to the three phases, or replace it with one spec
+  per phase.
+- Keep #29, #30, #31, #35, #36, #37, #38. Extend #31 with adding Papers from
+  search. Move #32 and #33 to Phase 2. Defer #34 (Project Memory corrections).
+- Retire the browser-chat issues superseded by ADR-0003: #4, #7, #8, #10, and
+  PR #20. Keep #11, #18, and #21, which still apply.
+- File new issues for Phase 1 slices 1–8 and Phase 2 slices 1–6.
 
 ## Verification expectations
 
-Plan meaningful domain/integration checks for cross-user/project access, confirmation
-boundaries, source validity, stale edits, output revisions, retries/quotas, material
-authorization and deletion, export contents, and backup restoration. Use controlled
-provider responses for failure tests and a small browser suite for the complete
-workflow. Researcher review, rather than tests or model assertions, establishes
-whether an output is acceptable for the research task.
-
-Do not restore complex dependencies, standalone dashboards, weekly reporting,
-collaboration, local execution, or semantic retrieval simply because the previous
-plan contained them. Add scope only through explicit product decisions.
+Test through the authenticated API and a small browser suite, with controlled
+provider responses. Cover cross-Researcher and cross-Project isolation of Papers,
+Passages, and search; external AI authorization for embeddings and answers; quote
+verification and rejected quotes; gap reporting; extraction failures; deletion
+removing Papers from new context; index rebuilds; and Sample Size Calculations
+against reference values. Researcher review, not tests, establishes whether an
+answer or Output is useful for the research.

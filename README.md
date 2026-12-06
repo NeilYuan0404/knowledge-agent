@@ -1,6 +1,8 @@
 # Research OS (Knowledge Agent repository)
 
-The repository is transitioning to a hosted research workspace for medical researchers.
+The repository is transitioning to a hosted research copilot for medical researchers,
+delivered in three phases: cited answers from collected Papers, statistical method
+recommendation, and a long-term provision.
 See [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) and the confirmed
 [product definition](docs/research-os-product-definition.md) for the current direction.
 Research OS features are planned, not implemented; the sections below describe the
