@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { expect, type Page, test } from "@playwright/test"
+import { receivedRequests, scriptReply } from "./fakeProvider"
 
 const password = "Synthetic study password 28!"
 
@@ -50,6 +51,7 @@ async function createProject(page: Page, title: string, question: string) {
 test("two invited Researchers switch private Projects and reopen a saved Conversation in a fresh browser", async ({
   browser,
   baseURL,
+  request,
 }) => {
   const a = invite("A")
   const b = invite("B")
@@ -72,6 +74,33 @@ test("two invited Researchers switch private Projects and reopen a saved Convers
     await owner.getByLabel("记录研究进展").fill("已记录合成研究的第一个问题。")
     await owner.getByRole("button", { name: "保存消息" }).click()
     await expect(owner.getByText("已记录合成研究的第一个问题。")).toBeVisible()
+
+    const objective = `复核合成研究的终点 ${randomUUID()}`
+    const reply = "请在比较前写出合成终点的定义。"
+    await scriptReply(request, {
+      match: objective,
+      fail_status: 503,
+      fail_times: 1,
+      chunks: [reply],
+    })
+    await owner.getByLabel("本次研究目标").fill(objective)
+    await owner.getByRole("button", { name: "开始目标" }).click()
+    await expect(owner.getByText("模型服务暂时无法完成这一步。")).toBeVisible()
+    await expect(owner.getByText("今日剩余 14 次模型调用")).toBeVisible()
+    await owner
+      .getByLabel("记录研究进展")
+      .fill("模型暂不可用时记录的研究进展。")
+    await owner.getByRole("button", { name: "保存消息" }).click()
+    await expect(
+      owner.getByText("模型暂不可用时记录的研究进展。"),
+    ).toBeVisible()
+    await owner.getByRole("button", { name: "重试目标" }).click()
+    await expect(owner.getByText("目标已完成", { exact: true })).toBeVisible()
+    await expect(
+      owner.getByRole("list", { name: "会话消息" }).getByText(reply),
+    ).toBeVisible()
+    expect(await receivedRequests(request, objective)).toHaveLength(2)
+
     await createProject(owner, "合成研究乙", "还缺少哪些模拟变量？")
     await owner.getByRole("link", { name: "合成研究甲" }).click()
     await expect(owner.getByText("已记录合成研究的第一个问题。")).toBeVisible()
@@ -106,6 +135,12 @@ test("two invited Researchers switch private Projects and reopen a saved Convers
     ).toBeVisible()
     await expect(
       reopened.getByText("已记录合成研究的第一个问题。"),
+    ).toBeVisible()
+    await expect(
+      reopened.getByText("目标已完成", { exact: true }),
+    ).toBeVisible()
+    await expect(
+      reopened.getByRole("list", { name: "会话消息" }).getByText(reply),
     ).toBeVisible()
     const otherReopened = await freshOther.newPage()
     await otherReopened.goto(otherUrl)

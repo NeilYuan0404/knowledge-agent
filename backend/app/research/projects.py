@@ -48,6 +48,7 @@ class MessageView(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
     content: str
+    author: str
 
 
 class ConversationView(BaseModel):

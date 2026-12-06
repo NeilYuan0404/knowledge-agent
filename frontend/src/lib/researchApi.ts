@@ -1,6 +1,13 @@
 import { isAxiosError } from "axios"
 
-import { ResearchAuthService, ResearchProjectsService } from "@/client"
+import {
+  type ObjectiveInput,
+  type RepeatObjectiveInput,
+  ResearchAuthService,
+  ResearchObjectivesService,
+  ResearchProjectsService,
+  type ResumeObjectiveInput,
+} from "@/client"
 import { createClient } from "@/client/client"
 
 const client = createClient({ baseURL: "", throwOnError: true })
@@ -12,6 +19,9 @@ export function researchStatus(error: unknown) {
 function researcherOptions(researcher: string) {
   return { client, headers: { "x-researcher-id": researcher } }
 }
+
+type ConversationPath = { project_id: string; conversation_id: string }
+type ObjectivePath = ConversationPath & { objective_id: string }
 
 export const researchApi = {
   session: async (signal: AbortSignal) =>
@@ -66,4 +76,59 @@ export const researchApi = {
       path: { project_id, conversation_id },
       body: { content, request_id },
     }),
+  objectiveWorkspace: async (
+    researcher: string,
+    path: ConversationPath,
+    signal: AbortSignal,
+  ) =>
+    (
+      await ResearchObjectivesService.objectivesReadObjectiveWorkspace({
+        ...researcherOptions(researcher),
+        path,
+        signal,
+      })
+    ).data,
+  startObjective: async (
+    researcher: string,
+    path: ConversationPath,
+    body: ObjectiveInput,
+  ) =>
+    (
+      await ResearchObjectivesService.objectivesStartObjective({
+        ...researcherOptions(researcher),
+        path,
+        body,
+      })
+    ).data,
+  stopObjective: async (researcher: string, path: ObjectivePath) =>
+    (
+      await ResearchObjectivesService.objectivesStopObjective({
+        ...researcherOptions(researcher),
+        path,
+      })
+    ).data,
+  retryObjective: async (
+    researcher: string,
+    path: ObjectivePath,
+    body: RepeatObjectiveInput,
+  ) =>
+    (
+      await ResearchObjectivesService.objectivesRetryObjective({
+        ...researcherOptions(researcher),
+        path,
+        body,
+      })
+    ).data,
+  resumeObjective: async (
+    researcher: string,
+    path: ObjectivePath,
+    body: ResumeObjectiveInput,
+  ) =>
+    (
+      await ResearchObjectivesService.objectivesResumeObjective({
+        ...researcherOptions(researcher),
+        path,
+        body,
+      })
+    ).data,
 }

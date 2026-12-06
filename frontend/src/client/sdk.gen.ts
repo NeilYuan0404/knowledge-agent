@@ -2,7 +2,7 @@
 
 import { type Client, type Options as Options2, type TDataShape, urlSearchParamsBodySerializer } from './client';
 import { client } from './client.gen';
-import type { chatChatData, chatChatErrors, chatChatResponses, loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginTestTokenData, loginTestTokenResponses, researchAuthCheckSessionData, researchAuthCheckSessionErrors, researchAuthCheckSessionResponses, researchAuthEnrollData, researchAuthEnrollErrors, researchAuthEnrollResponses, researchAuthLoginData, researchAuthLoginErrors, researchAuthLoginResponses, researchAuthLogoutData, researchAuthLogoutErrors, researchAuthLogoutResponses, researchProjectsAppendMessageData, researchProjectsAppendMessageErrors, researchProjectsAppendMessageResponses, researchProjectsCreateProjectData, researchProjectsCreateProjectErrors, researchProjectsCreateProjectResponses, researchProjectsListProjectsData, researchProjectsListProjectsErrors, researchProjectsListProjectsResponses, researchProjectsReadConversationData, researchProjectsReadConversationErrors, researchProjectsReadConversationResponses, researchProjectsReadProjectData, researchProjectsReadProjectErrors, researchProjectsReadProjectResponses, usersReadUserMeData, usersReadUserMeResponses, usersUpdatePasswordMeData, usersUpdatePasswordMeErrors, usersUpdatePasswordMeResponses, usersUpdateUserMeData, usersUpdateUserMeErrors, usersUpdateUserMeResponses, utilsHealthCheckData, utilsHealthCheckResponses } from './types.gen';
+import type { chatChatData, chatChatErrors, chatChatResponses, loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginTestTokenData, loginTestTokenResponses, researchAuthCheckSessionData, researchAuthCheckSessionErrors, researchAuthCheckSessionResponses, researchAuthEnrollData, researchAuthEnrollErrors, researchAuthEnrollResponses, researchAuthLoginData, researchAuthLoginErrors, researchAuthLoginResponses, researchAuthLogoutData, researchAuthLogoutErrors, researchAuthLogoutResponses, researchObjectivesReadObjectiveData, researchObjectivesReadObjectiveErrors, researchObjectivesReadObjectiveResponses, researchObjectivesReadObjectiveWorkspaceData, researchObjectivesReadObjectiveWorkspaceErrors, researchObjectivesReadObjectiveWorkspaceResponses, researchObjectivesResumeObjectiveData, researchObjectivesResumeObjectiveErrors, researchObjectivesResumeObjectiveResponses, researchObjectivesRetryObjectiveData, researchObjectivesRetryObjectiveErrors, researchObjectivesRetryObjectiveResponses, researchObjectivesStartObjectiveData, researchObjectivesStartObjectiveErrors, researchObjectivesStartObjectiveResponses, researchObjectivesStopObjectiveData, researchObjectivesStopObjectiveErrors, researchObjectivesStopObjectiveResponses, researchProjectsAppendMessageData, researchProjectsAppendMessageErrors, researchProjectsAppendMessageResponses, researchProjectsCreateProjectData, researchProjectsCreateProjectErrors, researchProjectsCreateProjectResponses, researchProjectsListProjectsData, researchProjectsListProjectsErrors, researchProjectsListProjectsResponses, researchProjectsReadConversationData, researchProjectsReadConversationErrors, researchProjectsReadConversationResponses, researchProjectsReadProjectData, researchProjectsReadProjectErrors, researchProjectsReadProjectResponses, usersReadUserMeData, usersReadUserMeResponses, usersUpdatePasswordMeData, usersUpdatePasswordMeErrors, usersUpdatePasswordMeResponses, usersUpdateUserMeData, usersUpdateUserMeErrors, usersUpdateUserMeResponses, utilsHealthCheckData, utilsHealthCheckResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -244,6 +244,86 @@ export class ResearchProjectsService {
         return (options.client ?? client).post<researchProjectsAppendMessageResponses, researchProjectsAppendMessageErrors, ThrowOnError>({
             responseType: 'json',
             url: '/api/v1/research/projects/{project_id}/conversations/{conversation_id}/messages',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+}
+
+export class ResearchObjectivesService {
+    /**
+     * Read Objective Workspace
+     */
+    public static objectivesReadObjectiveWorkspace<ThrowOnError extends boolean = true>(options: Options<researchObjectivesReadObjectiveWorkspaceData, ThrowOnError>) {
+        return (options.client ?? client).get<researchObjectivesReadObjectiveWorkspaceResponses, researchObjectivesReadObjectiveWorkspaceErrors, ThrowOnError>({
+            responseType: 'json',
+            url: '/api/v1/research/projects/{project_id}/conversations/{conversation_id}/objectives',
+            ...options
+        });
+    }
+    
+    /**
+     * Start Objective
+     */
+    public static objectivesStartObjective<ThrowOnError extends boolean = true>(options: Options<researchObjectivesStartObjectiveData, ThrowOnError>) {
+        return (options.client ?? client).post<researchObjectivesStartObjectiveResponses, researchObjectivesStartObjectiveErrors, ThrowOnError>({
+            responseType: 'json',
+            url: '/api/v1/research/projects/{project_id}/conversations/{conversation_id}/objectives',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+    
+    /**
+     * Read Objective
+     */
+    public static objectivesReadObjective<ThrowOnError extends boolean = true>(options: Options<researchObjectivesReadObjectiveData, ThrowOnError>) {
+        return (options.client ?? client).get<researchObjectivesReadObjectiveResponses, researchObjectivesReadObjectiveErrors, ThrowOnError>({
+            responseType: 'json',
+            url: '/api/v1/research/projects/{project_id}/conversations/{conversation_id}/objectives/{objective_id}',
+            ...options
+        });
+    }
+    
+    /**
+     * Stop Objective
+     */
+    public static objectivesStopObjective<ThrowOnError extends boolean = true>(options: Options<researchObjectivesStopObjectiveData, ThrowOnError>) {
+        return (options.client ?? client).post<researchObjectivesStopObjectiveResponses, researchObjectivesStopObjectiveErrors, ThrowOnError>({
+            responseType: 'json',
+            url: '/api/v1/research/projects/{project_id}/conversations/{conversation_id}/objectives/{objective_id}/stop',
+            ...options
+        });
+    }
+    
+    /**
+     * Retry Objective
+     */
+    public static objectivesRetryObjective<ThrowOnError extends boolean = true>(options: Options<researchObjectivesRetryObjectiveData, ThrowOnError>) {
+        return (options.client ?? client).post<researchObjectivesRetryObjectiveResponses, researchObjectivesRetryObjectiveErrors, ThrowOnError>({
+            responseType: 'json',
+            url: '/api/v1/research/projects/{project_id}/conversations/{conversation_id}/objectives/{objective_id}/retry',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+    
+    /**
+     * Resume Objective
+     */
+    public static objectivesResumeObjective<ThrowOnError extends boolean = true>(options: Options<researchObjectivesResumeObjectiveData, ThrowOnError>) {
+        return (options.client ?? client).post<researchObjectivesResumeObjectiveResponses, researchObjectivesResumeObjectiveErrors, ThrowOnError>({
+            responseType: 'json',
+            url: '/api/v1/research/projects/{project_id}/conversations/{conversation_id}/objectives/{objective_id}/resume',
             ...options,
             headers: {
                 'Content-Type': 'application/json',

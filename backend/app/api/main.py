@@ -2,7 +2,7 @@ from fastapi import APIRouter
 
 from app.api.routes import chat, login, users, utils
 from app.core.config import settings
-from app.research import auth, projects
+from app.research import auth, objectives, projects
 
 api_router = APIRouter()
 if not settings.RESEARCH_WORKSPACE_ONLY:
@@ -14,4 +14,5 @@ api_router.include_router(utils.router)
 research_router = APIRouter(prefix="/research")
 research_router.include_router(auth.router)
 research_router.include_router(projects.router)
+research_router.include_router(objectives.router)
 api_router.include_router(research_router)

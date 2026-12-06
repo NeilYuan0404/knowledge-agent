@@ -12,6 +12,7 @@ from tests.utils.user import create_random_user
 def test_private_api_surface(client: TestClient) -> None:
     paths = client.get(f"{settings.API_V1_STR}/openapi.json").json()["paths"]
     prefix = settings.API_V1_STR
+    objectives = f"{prefix}/research/projects/{{project_id}}/conversations/{{conversation_id}}/objectives"
     assert set(paths) == {
         f"{prefix}/chat/",
         f"{prefix}/login/access-token",
@@ -27,6 +28,11 @@ def test_private_api_surface(client: TestClient) -> None:
         f"{prefix}/research/projects/{{project_id}}",
         f"{prefix}/research/projects/{{project_id}}/conversations/{{conversation_id}}",
         f"{prefix}/research/projects/{{project_id}}/conversations/{{conversation_id}}/messages",
+        objectives,
+        f"{objectives}/{{objective_id}}",
+        f"{objectives}/{{objective_id}}/stop",
+        f"{objectives}/{{objective_id}}/retry",
+        f"{objectives}/{{objective_id}}/resume",
     }
     assert set(paths[f"{prefix}/users/me"]) == {"get", "patch"}
 
