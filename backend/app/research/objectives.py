@@ -12,6 +12,7 @@ from app.api.deps import SessionDep
 from app.models import get_datetime_utc
 from app.research.auth import ResearcherId, SameOrigin
 from app.research.models import ResearchMessage, ResearchObjective
+from app.research.objective_plans import OBJECTIVES
 from app.research.objective_runner import (
     ACTIVE,
     RUN_LIMIT,
@@ -23,7 +24,6 @@ from app.research.objective_runner import (
     record,
     usage,
 )
-from app.research.objective_steps import OBJECTIVES
 from app.research.projects import MessageText, require_conversation
 
 router = APIRouter(

@@ -124,6 +124,7 @@ export default defineConfig({
           timeout: 120_000,
           env: {
             LLM_BASE_URL: `http://127.0.0.1:${fakeProviderPort}/v1`,
+            EUROPE_PMC_BASE_URL: `http://127.0.0.1:${fakeProviderPort}/literature-provider`,
             LLM_API_KEY: 'fake-key',
             LLM_CHAT_MODEL: 'fake-model',
             FRONTEND_HOST: baseURL,

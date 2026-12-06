@@ -36,6 +36,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
+from tests.fake_literature import literature_router
 from tests.utils.server import BackgroundServer
 
 
@@ -106,6 +107,7 @@ def create_app(state: FakeProviderState | None = None) -> FastAPI:
     state = state or FakeProviderState()
     app = FastAPI()
     app.state.fake = state
+    app.include_router(literature_router())
 
     @app.post("/v1/chat/completions")
     async def chat_completions(request: Request) -> Any:

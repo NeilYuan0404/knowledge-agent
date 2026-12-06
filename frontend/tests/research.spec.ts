@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { expect, type Page, test } from "@playwright/test"
 import { receivedRequests, scriptReply } from "./fakeProvider"
+import { exerciseLiteratureSearch } from "./researchLiterature"
 
 const password = "Synthetic study password 28!"
 
@@ -100,6 +101,7 @@ test("two invited Researchers switch private Projects and reopen a saved Convers
       owner.getByRole("list", { name: "会话消息" }).getByText(reply),
     ).toBeVisible()
     expect(await receivedRequests(request, objective)).toHaveLength(2)
+    await exerciseLiteratureSearch(owner)
 
     await createProject(owner, "合成研究乙", "还缺少哪些模拟变量？")
     await owner.getByRole("link", { name: "合成研究甲" }).click()

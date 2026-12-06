@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react"
 import type { ObjectiveView, ObjectiveWorkspaceView } from "@/client"
 import { Button } from "@/components/ui/button"
 import { LoadingButton } from "@/components/ui/loading-button"
+import { literatureQueryKey } from "@/lib/literatureSources"
 import { randomId } from "@/lib/randomId"
 import { researchApi, researchStatus } from "@/lib/researchApi"
 import { researchTextArea } from "./ProjectEditor"
@@ -61,19 +62,29 @@ export function ObjectivePanel({
       isRunning(current.state.data?.latest?.status) ? 500 : 10000,
   })
   const [content, setContent] = useState("")
+  const [kind, setKind] = useState<"discussion" | "literature_search">(
+    "discussion",
+  )
+  const [publicQuery, setPublicQuery] = useState("")
+  const [approved, setApproved] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState("")
   const attempt = useRef<{ action: string; requestId: string }>(null)
   const latest = query.data?.latest
   const active = isRunning(latest?.status)
   const waiting = latest?.status === "waiting_for_input"
+  const isLiterature = !waiting && kind === "literature_search"
+  const canSubmit = Boolean(
+    content.trim() && (!isLiterature || (approved && publicQuery.trim())),
+  )
 
   useEffect(() => {
     if (researchStatus(query.error) === 401) onSessionExpired()
   }, [query.error, onSessionExpired])
 
   useEffect(() => {
-    if (latest?.id && latest.status === "completed") {
+    if (!latest?.id) return
+    if (latest.status === "completed" || latest.status === "failed") {
       void queryClient.invalidateQueries({
         queryKey: [
           "research",
@@ -83,9 +94,15 @@ export function ObjectivePanel({
           conversationId,
         ],
       })
+      if (latest.kind === "literature_search") {
+        void queryClient.invalidateQueries({
+          queryKey: literatureQueryKey(researcher, projectId),
+        })
+      }
     }
   }, [
     latest?.id,
+    latest?.kind,
     latest?.status,
     queryClient,
     researcher,
@@ -99,6 +116,8 @@ export function ObjectivePanel({
       action,
       latest?.id,
       action === "start" || action === "resume" ? text : null,
+      action === "start" ? kind : null,
+      action === "start" && isLiterature ? publicQuery.trim() : null,
     ])
     if (attempt.current?.action !== signature) {
       attempt.current = { action: signature, requestId: randomId() }
@@ -112,6 +131,13 @@ export function ObjectivePanel({
         result = await researchApi.startObjective(researcher, path, {
           request_id,
           content: text,
+          kind,
+          options: isLiterature
+            ? {
+                public_query: publicQuery.trim(),
+                approved_public_query: approved,
+              }
+            : undefined,
         })
       } else {
         if (!latest) return
@@ -134,6 +160,11 @@ export function ObjectivePanel({
         }
       }
       if (action === "start" || action === "resume") setContent("")
+      if (action === "start" && isLiterature) {
+        setPublicQuery("")
+        setApproved(false)
+        setKind("discussion")
+      }
       attempt.current = null
       await queryClient.cancelQueries({ queryKey: key })
       queryClient.setQueryData<ObjectiveWorkspaceView>(key, {
@@ -263,9 +294,30 @@ export function ObjectivePanel({
           className="grid gap-2"
           onSubmit={(event) => {
             event.preventDefault()
-            if (content.trim()) void submit(waiting ? "resume" : "start")
+            if (canSubmit) void submit(waiting ? "resume" : "start")
           }}
         >
+          {!waiting && (
+            <label className="grid gap-2 text-sm font-medium">
+              目标类型
+              <select
+                className="rounded-md border bg-background px-3 py-2"
+                value={kind}
+                disabled={pending}
+                onChange={(event) => {
+                  setKind(
+                    event.target.value === "literature_search"
+                      ? "literature_search"
+                      : "discussion",
+                  )
+                  setApproved(false)
+                }}
+              >
+                <option value="discussion">研究讨论</option>
+                <option value="literature_search">检索文献</option>
+              </select>
+            </label>
+          )}
           <label className="grid gap-2 text-sm font-medium">
             {waiting ? "您的补充或确认" : "本次研究目标"}
             <textarea
@@ -278,16 +330,51 @@ export function ObjectivePanel({
               onChange={(event) => setContent(event.target.value)}
             />
           </label>
+          {isLiterature && (
+            <>
+              <label className="grid gap-2 text-sm font-medium">
+                公开检索式
+                <input
+                  className="rounded-md border bg-background px-3 py-2"
+                  value={publicQuery}
+                  disabled={pending}
+                  maxLength={512}
+                  required
+                  onChange={(event) => {
+                    setPublicQuery(event.target.value)
+                    setApproved(false)
+                  }}
+                />
+              </label>
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={approved}
+                  disabled={pending}
+                  required
+                  onChange={(event) => setApproved(event.target.checked)}
+                />
+                我确认可以将此公开检索式发送给 Europe PMC。
+              </label>
+            </>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-muted-foreground">
-              仅提交合成研究内容。
+              {isLiterature
+                ? "仅发送公开检索式及必要的查询参数。研究目标保留在此会话中。"
+                : "仅提交合成研究内容。"}
             </p>
             <LoadingButton
               type="submit"
               loading={pending}
-              disabled={!content.trim()}
+              disabled={!canSubmit}
             >
-              {waiting ? "确认并继续" : "开始目标"}
+              {waiting
+                ? "确认并继续"
+                : isLiterature
+                  ? "检索 Europe PMC"
+                  : "开始目标"}
             </LoadingButton>
           </div>
         </form>

@@ -2,6 +2,7 @@
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Literal
 from uuid import UUID, uuid4
 
@@ -53,8 +54,11 @@ class ModelInput:
 
 
 class ReadOnlyError(Exception):
-    def __init__(self, *, retryable: bool = False) -> None:
+    def __init__(
+        self, *, retryable: bool = False, retry_after: datetime | None = None
+    ) -> None:
         self.retryable = retryable
+        self.retry_after = retry_after
 
 
 @dataclass(frozen=True)
@@ -71,6 +75,9 @@ class ObjectiveStep:
     ]
     interpret: Callable[[str], StepResult] = StepResult
     commit: Callable[[Session, ObjectiveContext, StepResult], None] | None = None
+    commit_read_failure: (
+        Callable[[Session, ObjectiveContext, ReadOnlyError], None] | None
+    ) = None
 
 
 @dataclass(frozen=True)
@@ -136,16 +143,14 @@ def save_discussion_response(
     )
 
 
-OBJECTIVES = {
-    "discussion": ObjectivePlan(
-        (
-            ObjectiveStep("prepare", prepare_discussion),
-            ObjectiveStep(
-                "respond",
-                prepare_discussion_model,
-                interpret_discussion,
-                save_discussion_response,
-            ),
-        )
+DISCUSSION = ObjectivePlan(
+    (
+        ObjectiveStep("prepare", prepare_discussion),
+        ObjectiveStep(
+            "respond",
+            prepare_discussion_model,
+            interpret_discussion,
+            save_discussion_response,
+        ),
     )
-}
+)
